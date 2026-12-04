@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/XCXBuilderSimulator.Shared.csproj" />
+  </Folder>
+  <Folder Name="/Web/">
+    <Project Path="Web/XCXBuilderSimulator.Web.csproj" />
+  </Folder>
+</Solution>
