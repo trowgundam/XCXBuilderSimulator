@@ -1,0 +1,164 @@
+name: CI and Pages
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the validated build to GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # Queue main runs so a Markdown-only push cannot replace a pending deployment.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.ref || github.run_id }}
+  queue: max
+
+jobs:
+  changes:
+    name: Check changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_checks: ${{ steps.scope.outputs.run_checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whitespace and detect Markdown-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          run_checks=true
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] &&
+             git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git diff --check "$BASE_SHA" "$GITHUB_SHA"
+            changed_files=$(git diff --name-only --no-renames "$BASE_SHA" "$GITHUB_SHA" -- ':(exclude,glob)**/*.md')
+            if [[ -z "$changed_files" ]]; then
+              run_checks=false
+            fi
+          fi
+          echo "run_checks=$run_checks" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build static site
+    needs: changes
+    if: needs.changes.outputs.run_checks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install WebAssembly build tools
+        run: dotnet workload install wasm-tools
+      - name: Publish Blazor
+        run: dotnet publish Web --configuration Release --output "$RUNNER_TEMP/publish"
+      - name: Upload static site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xcx-site
+          path: ${{ runner.temp }}/publish/wwwroot
+          if-no-files-found: error
+          retention-days: 7
+
+  combat-tests:
+    name: Combat regression tests
+    needs: changes
+    if: needs.changes.outputs.run_checks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project tools/CombatChecks --configuration Release
+
+  audit:
+    name: NuGet vulnerability audit
+    needs: changes
+    if: needs.changes.outputs.run_checks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore XCXBuilderSimulator.slnx -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror
+      - run: dotnet restore tools/CombatChecks -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build, combat-tests, audit]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (inputs.deploy || (github.event_name == 'push' && vars.DEPLOY_TO_GITHUB_PAGES == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Read Pages settings
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Download the validated site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: xcx-site
+          path: site
+      - name: Set the Blazor base URL
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from html import escape
+          from pathlib import Path
+
+          index = Path("site/index.html")
+          markup = index.read_text(encoding="utf-8")
+          marker = '<base href="/" />'
+          if markup.count(marker) != 1:
+              raise SystemExit("Expected one root base tag in the published index.")
+
+          base = escape(os.environ["PAGES_BASE_PATH"].rstrip("/") + "/", quote=True)
+          index.write_text(markup.replace(marker, f'<base href="{base}" />'), encoding="utf-8")
+          # Publish produced these copies before the base tag changed.
+          for extension in (".br", ".gz"):
+              index.with_suffix(".html" + extension).unlink(missing_ok=True)
+          PY
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - name: Publish the site
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

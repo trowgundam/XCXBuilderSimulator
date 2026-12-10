@@ -18,6 +18,16 @@ Skell gear has separate Weapons, Armor, and Frame augments tabs. Each position i
 
 `Shared` contains the catalog, build format, stat calculations, and combat timeline. A desktop app can use the same assembly without a browser or Blazor reference. `Web` handles editing and browser storage.
 
+## CI and deployment
+
+GitHub Actions checks pull requests and pushes to `main`. After the whitespace check, the Release build, combat regression tests, and NuGet vulnerability audit run in parallel. Markdown-only changes stop after the whitespace check. Download the static site as the `xcx-site` artifact from a successful build.
+
+1. In the repository's **Settings**, open **Pages** and set **Source** to **GitHub Actions**. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+2. Open **Actions**, choose **CI and Pages**, and select **Run workflow**. Run it on `main` with **Publish the validated build to GitHub Pages** checked.
+3. Open the URL on the deployment job. The workflow sets Blazor's base URL to the configured Pages path.
+
+To deploy automatically after successful pushes to `main`, set the repository Actions variable `DEPLOY_TO_GITHUB_PAGES` to `true`. Deployment uses the static artifact from the same run and waits for all three validation jobs.
+
 ## Catalog
 
 The checked-in catalog comes from the 2.0.0 cartridge. Regenerate it from the local BDAT export and the matching resource archive. The importer reads `common` and `common_ms` from the same export. It makes no network requests.
