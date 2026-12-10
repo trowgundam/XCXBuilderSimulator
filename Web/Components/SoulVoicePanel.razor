@@ -1,0 +1,99 @@
+<section class="panel voice-panel">
+    <header class="panel-heading">
+        <h2>Soul Voices</h2>
+        <span class="tag">@CustomCount / 4 custom</span>
+    </header>
+    <div class="panel-content">
+        <p class="muted">Configure Cross’s calls for allies to answer.</p>
+        <details class="voice-options">
+            <summary>Standard triggers</summary>
+            @foreach (var trigger in Catalog.SoulVoices.Where(trigger => trigger.Id <= 12))
+            {
+                @VoiceRow(trigger, custom: false)
+            }
+        </details>
+        <div class="voice-options">
+            @foreach (var trigger in Catalog.SoulVoices.Where(trigger => trigger.Id > 12 && Build.SoulVoices.ContainsKey(trigger.Id)))
+            {
+                @VoiceRow(trigger, custom: true)
+            }
+            @if (CustomCount < 4)
+            {
+                <label class="voice-add">Add custom trigger
+                    <select @onchange="AddCustom">
+                        <option value="">Choose a trigger</option>
+                        @foreach (var trigger in Catalog.SoulVoices.Where(trigger => trigger.Id > 12 && !Build.SoulVoices.ContainsKey(trigger.Id)))
+                        {
+                            <option value="@trigger.Id">@trigger.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Catalog Catalog { get; set; } = null!;
+    [Parameter, EditorRequired] public BuildDocument Build { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback Changed { get; set; }
+    private int CustomCount => Build.SoulVoices.Count(pair => pair.Key > 12);
+
+    private RenderFragment VoiceRow(SoulVoiceDefinition trigger, bool custom) => @<div class="voice-row">
+        @{
+            int chosen = Build.SoulVoices.GetValueOrDefault(trigger.Id, trigger.Options[0].Id);
+            var response = trigger.Options.Single(option => option.Id == chosen);
+        }
+        <div>
+            <strong>@trigger.Name</strong>
+            <small>@Category(response.Category) · @response.Chance% trigger chance · @(response.Cooldown / CombatCalculator.FramesPerSecond) s</small>
+        </div>
+        <select aria-label="Response for @trigger.Name" value="@chosen" @onchange="args => Change(trigger.Id, args)">
+            @foreach (var (option, index) in trigger.Options.Select((option, index) => (option, index)))
+            {
+                <option value="@option.Id">@((char)('A' + index)) · @ResponseLabel(option)</option>
+            }
+        </select>
+        @if (custom)
+        {
+            <button class="button icon-button" type="button" aria-label="Remove @trigger.Name" @onclick="() => Remove(trigger.Id)">×</button>
+        }
+    </div>;
+
+    private static string Category(ArtCategory category) => (int)category == 7 ? "Overdrive" : Labels.Category(category);
+
+    private string ResponseLabel(SoulVoiceOption option) => option.Action switch
+    {
+        1 or 4 => $"{Category(option.Category)} · +{option.Amount}% damage",
+        2 => $"{Category(option.Category)} · {Catalog.StatusById.GetValueOrDefault(option.Amount)?.Name ?? "Inflict status"}",
+        3 or 8 => $"{Category(option.Category)} · +{option.Amount} TP per hit",
+        5 => $"Support · +{option.Amount} buff tier",
+        6 => $"Debuff · +{option.Amount} tier, bypass resistance",
+        7 => $"Melee · +{option.Amount}% damage, +{option.Extra}% from rear",
+        9 => $"Aura · {option.Amount}% cooldown reduction",
+        10 or 12 => $"Support · +{option.Amount}% Soul healing",
+        11 => $"Support · +{option.Amount} TP",
+        _ => Category(option.Category),
+    };
+
+    private Task Change(int trigger, ChangeEventArgs args)
+    {
+        Build.SoulVoices[trigger] = int.Parse(args.Value!.ToString()!);
+        return Changed.InvokeAsync();
+    }
+
+    private async Task AddCustom(ChangeEventArgs args)
+    {
+        if (CustomCount < 4 && int.TryParse(args.Value?.ToString(), out int id))
+        {
+            Build.SoulVoices[id] = Catalog.SoulVoices.Single(trigger => trigger.Id == id).Options[0].Id;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private Task Remove(int trigger)
+    {
+        Build.SoulVoices.Remove(trigger);
+        return Changed.InvokeAsync();
+    }
+}

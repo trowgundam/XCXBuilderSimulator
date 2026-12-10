@@ -1,0 +1,80 @@
+@using System.Text.Json
+
+@if (GameKey is not null && Sprites.TryGetValue(GameKey, out string? sprite))
+{
+    <span class="ui-icon game-sprite @CssClass" style="@sprite" aria-hidden="true"></span>
+}
+else
+{
+    <svg class="ui-icon @CssClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="@Path" />
+    </svg>
+}
+
+@code {
+    [Parameter, EditorRequired] public IconKind Kind { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public string? GameKey { get; set; }
+
+    private static readonly Dictionary<string, string?> Sprites = LoadSprites();
+
+    private static Dictionary<string, string?> LoadSprites()
+    {
+        using Stream? stream = typeof(UiIcon).Assembly.GetManifestResourceStream("GameIconSprites");
+        if (stream is null)
+        {
+            return [];
+        }
+
+        using JsonDocument json = JsonDocument.Parse(stream);
+        return json.RootElement.EnumerateObject().ToDictionary(sprite => sprite.Name, sprite => sprite.Value.GetString());
+    }
+
+    private string Path => Kind switch
+    {
+        IconKind.Pilot => "M8 10V6l2-3h4l2 3v4l-2 3h-4zM3 21l2-5 5-2 2 2 2-2 5 2 2 5H3zM9 8h6",
+        IconKind.Skell => "M9 4h6l2 5-2 7h-6L7 9zM9 7l3 2 3-2M7 7 3 5 2 10l3 4M17 7l4-2 1 5-3 4M10 16l-3 6H4l2-7M14 16l3 6h3l-2-7",
+        IconKind.Target => "M12 3v4m0 10v4M3 12h4m10 0h4M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+        IconKind.Records => "M4 3h11l5 5v13H4zM14 3v6h6M8 12h8m-8 4h8",
+        IconKind.Sword => "m8 13 8-10h5v5L11 16M5 12l7 7M8 16l-5 5m11-12 4-4",
+        IconKind.Impact => "m4 20 8-8m-3-3 5-5 6 6-5 5zM18 3l3-1m0 14 2 2M5 12l-3 1",
+        IconKind.Knife => "M7 15 3 19l2 2 5-5m-5-3 6 6M8 14l5-10 7-1-2 8-8 5",
+        IconKind.TwinBlades => "m4 3 4 1 5 8m2 2 5 6m-3-7-4 4M20 3l-4 1-7 9-5 7m3-7 4 4M5 4l3 5",
+        IconKind.Polearm => "m4 21 12-14m-3-1 7-4-2 8zM9 13l3 3",
+        IconKind.Shield => "m12 3 8 4-2 10-6 4-6-4L4 7zM12 7v10m-4-5h8",
+        IconKind.Saber => "m4 20 4-5m-2-2 5 4m-3-2 6-11 6-2-2 6-8 8M14 6l2-1",
+        IconKind.Rifle => "M2 13V8l6 1h9V7h3v2h2v3h-8l-2 6H9l1-6H7l-2 3H2zm11-7h4",
+        IconKind.Scope => "M2 13V9h8V7h5v2h7v2h-8l-2 5H9l1-5H6l-2 3H2zM10 5h6",
+        IconKind.Pistols => "M2 10V6h8v4H7l-1 6H3l1-6zm12 2V8h8v4h-3l-1 6h-3l1-6zM7 8h3m9 2h3",
+        IconKind.Gatling => "M2 8h7v8H2zm7 1h11m-11 3h12m-12 3h11m-4-8v10M4 16l-1 3h4l2-3",
+        IconKind.Raygun => "M3 8h11l6 2v4l-6 2H8l-2 4H3l2-5H3zM14 8v8m-4-5v2m12-4v6",
+        IconKind.Launcher => "M2 9 7 6h9l5 3v5l-5 3H7l-5-3zM7 6v11m9-11v11M4 11h2m12 0h1",
+        IconKind.Helmet => "M4 11a8 8 0 0 1 16 0v5l-4 4H8l-4-4zM4 12l4 2h8l4-2m-10 5h4M12 3v5",
+        IconKind.Armor => "m6 4 3-1 3 4 3-4 3 1 4 5-4 3v8H6v-8L2 9zM9 10l3 2 3-2m-6 7h6",
+        IconKind.Gauntlet => "m5 15 2-5 4-1 2-5 3 1-1 5 3-3 3 2-3 7-5 5H7zM6 15l7 5m-4-8 3 2",
+        IconKind.Boots => "M5 3h6v10l3 3v4H3v-4l2-4zm11 1h5v10l1 2v4h-5m-12-4h8m3-4h5",
+        IconKind.Sidearm => "M3 8h17v5h-8l-2 6H5l2-6H3zM15 10h5m-6 3-1 3",
+        IconKind.Shoulder => "m3 12 4-5h8l6 4v5H3zM7 7V4h9v5m-8 5h8",
+        IconKind.Back => "M6 3h5v14l-3 4-2-4zm7 0h5v14l-2 4-3-4zM6 7h5m2 0h5m-7 4h2",
+        IconKind.Mount => "M4 4h7l3 6 6 1v5h-5l-4-3-5 3H3v-5l2-3zM8 7h2m-1 9v4h6",
+        IconKind.Spare => "M7 4h10l3 5-3 11H7L4 9zM4 9h16m-11 4h6m-3 0v5",
+        IconKind.Pulse => "M3 12h4l2-5 4 10 2-5h6M9 3h6m-3-2v4",
+        IconKind.Debuff => "M12 2l9 5v10l-9 5-9-5V7zM12 7v6m0 4h.01M5 16l3-2m8 0 3 2",
+        IconKind.Aura => "M12 2v3m0 14v3M2 12h3m14 0h3M7 7l-2-2m12 12 2 2M7 17l-2 2M17 7l2-2M12 7l5 5-5 5-5-5z",
+        IconKind.Skill => "m4 6 8-4 8 4-8 4zm0 5 8 4 8-4M4 16l8 4 8-4",
+        IconKind.Socket => "m12 2 8 5v10l-8 5-8-5V7zM12 7l4 5-4 5-4-5z",
+        IconKind.Physical => "M3 10l5-7h8l5 7-4 10H7zm0 0h18M8 3l4 7 4-7m-4 7v10",
+        IconKind.Beam => "M3 16 16 3l5 5L8 21zm6-2 5-5m2 7 4-4m-5 8 2-2",
+        IconKind.Ether => "M12 2l7 6-2 10-5 4-5-4L5 8zm0 5 3 5-3 4-3-4z",
+        IconKind.Thermal => "M13 3c-2 5 5 6 5 12a6 6 0 0 1-12 0c0-3 2-5 4-7 0 3 1 4 2 4 2-1 0-5 1-9z",
+        IconKind.Electric => "M14 2 4 14h7l-1 8 10-12h-7z",
+        IconKind.Gravity => "M20 8a9 9 0 1 0-3 11m4-6c-2-4-7-6-11-4s-4 7 0 9c3 1 5 0 6-2 1-2-1-4-3-4",
+        IconKind.Download => "M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5",
+        IconKind.Upload => "M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5",
+        IconKind.Copy => "M8 8h12v12H8zM16 4H4v12",
+        IconKind.Close => "m6 6 12 12M18 6 6 18",
+        IconKind.Vitals => "M3 12h5l2-5 4 10 2-5h5M4 5h16v14H4z",
+        _ => "",
+    };
+}

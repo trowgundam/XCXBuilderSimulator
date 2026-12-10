@@ -1,0 +1,272 @@
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject IJSRuntime JS
+
+<dialog @ref="dialog" class="picker @(ConfirmText is null ? "" : "picker-inspector")" aria-labelledby="picker-title" @onkeydown="OnKey">
+    <header class="picker-header">
+        <div>
+            <p class="section-label">@Group</p>
+            <h2 id="picker-title">@Title</h2>
+        </div>
+        <button class="button icon-button" type="button" @onclick="Close" aria-label="Close picker">×</button>
+    </header>
+    <div class="picker-search">
+        <input type="search" placeholder="Search @SearchLabel" aria-label="Search @SearchLabel"
+               autofocus value="@search" @oninput="Search" />
+        <span role="status">@Matches.Length.ToString("N0") results</span>
+    </div>
+    @if (Categories.Length > 0 || Attributes.Length > 0 || HasLevels)
+    {
+        <div class="picker-filters">
+            @if (Categories.Length > 0)
+            {
+                <label>@(CategoryLabel ?? "Type")
+                    <select value="@category" @onchange="args => ApplyFilter(args, value => category = value)">
+                        <option value="">All types</option>
+                        @foreach (var value in Categories) { <option value="@value">@value</option> }
+                    </select>
+                </label>
+            }
+            @if (Attributes.Length > 0)
+            {
+                <label>Attribute
+                    <select value="@attributeFilter" @onchange="args => ApplyFilter(args, value => attributeFilter = value)">
+                        <option value="">All attributes</option>
+                        @foreach (var value in Attributes) { <option value="@value">@value</option> }
+                    </select>
+                </label>
+            }
+            @if (HasLevels)
+            {
+                <label>Min level
+                    <input type="number" min="1" max="99" inputmode="numeric" placeholder="Any"
+                           value="@minLevel" @oninput="args => ApplyFilter(args, value => minLevel = value)" />
+                </label>
+                <label>Max level
+                    <input type="number" min="1" max="99" inputmode="numeric" placeholder="Any"
+                           value="@maxLevel" @oninput="args => ApplyFilter(args, value => maxLevel = value)" />
+                </label>
+                <label>Sort
+                    <select value="@levelSort" @onchange="args => ApplyFilter(args, value => levelSort = value)">
+                        <option value="">Name</option>
+                        <option value="low">Level low to high</option>
+                        <option value="high">Level high to low</option>
+                    </select>
+                </label>
+            }
+            @if (HasFilters)
+            {
+                <button type="button" class="button picker-clear" @onclick="ClearFilters">Clear filters</button>
+            }
+        </div>
+    }
+    <div class="picker-body">
+        <div class="picker-results @(UsesVirtualization ? "virtual-results" : null)" data-menu-list
+             data-picker-count="@Matches.Length" data-inspected-index="@InspectedIndex" data-row-height="@RowHeight">
+            @if (Matches.Length == 0)
+            {
+                <div class="empty">No results match your search and filters.</div>
+            }
+            else if (UsesVirtualization)
+            {
+                <Virtualize @key="revision" Items="Matches" Context="result" ItemSize="@RowHeight" OverscanCount="4">
+                    @ResultRow(result)
+                </Virtualize>
+            }
+            else
+            {
+                @foreach (var result in Matches)
+                {
+                    @ResultRow(result)
+                }
+            }
+        </div>
+        @if (ConfirmText is not null)
+        {
+            <section class="picker-preview" aria-label="Selection details">
+                @if (Inspected is { } option)
+                {
+                    <header class="inspection-heading">
+                        @if (option.Icon is IconKind icon)
+                        {
+                            <span class="picker-icon"><UiIcon Kind="icon" GameKey="@option.GameKey" /></span>
+                        }
+                        <div><h3>@option.Name</h3></div>
+                        @if (option.Tag.Length > 0) { <span class="tag">@option.Tag</span> }
+                    </header>
+                    <div class="inspection-content">
+                        <InspectionDetails Details="option.Preview" />
+                    </div>
+                }
+                else
+                {
+                    <p class="muted">Choose a result to see its details.</p>
+                }
+            </section>
+        }
+    </div>
+    @if (ConfirmText is not null)
+    {
+        <footer class="picker-footer">
+            <button type="button" class="button primary picker-confirm" disabled="@(Inspected is null)"
+                    @onclick="Confirm">@ConfirmText</button>
+        </footer>
+    }
+</dialog>
+
+@code {
+    public sealed record Fact(string Name, string Value);
+    public sealed record Inspection(IReadOnlyList<Fact> Facts, IReadOnlyList<string> Effects, string? Coverage = null);
+    public sealed record Option(string Id, string Name, string Detail = "", string Tag = "", IconKind? Icon = null,
+        string? Category = null, string? Attribute = null, int? Level = null, string? SearchTerms = null,
+        Inspection? Preview = null, string? GameKey = null, int? MaximumLevel = null);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Group { get; set; } = "Catalog";
+    [Parameter] public string SearchLabel { get; set; } = "catalog";
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public string? ConfirmText { get; set; }
+    [Parameter] public string? CategoryLabel { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Option> Options { get; set; } = [];
+    [Parameter, EditorRequired] public EventCallback<string> Choose { get; set; }
+    [Parameter, EditorRequired] public EventCallback Dismiss { get; set; }
+
+    private sealed record Result(Option Option, int Index);
+
+    private const int RowHeight = 54;
+    private const int VirtualizationThreshold = 100;
+    private ElementReference dialog;
+    private string search = "";
+    private string category = "";
+    private string attributeFilter = "";
+    private string minLevel = "";
+    private string maxLevel = "";
+    private string levelSort = "";
+    private string? inspected;
+    private int? scrollTo;
+    private int revision;
+    private IReadOnlyList<Option>? previousOptions;
+    private Dictionary<string, Result> matchById = new(StringComparer.Ordinal);
+    private Result[] Matches { get; set; } = [];
+    private string[] Categories { get; set; } = [];
+    private string[] Attributes { get; set; } = [];
+    private bool HasLevels { get; set; }
+    private bool UsesVirtualization => Options.Count >= VirtualizationThreshold;
+    private bool HasFilters => category.Length + attributeFilter.Length + minLevel.Length + maxLevel.Length + levelSort.Length > 0;
+    private Option? Inspected => inspected is string id ? matchById.GetValueOrDefault(id)?.Option : null;
+    private int InspectedIndex => inspected is string id ? matchById.GetValueOrDefault(id)?.Index ?? 0 : 0;
+
+    private RenderFragment ResultRow(Result result) => @<button @key="result.Option.Id" type="button"
+        class="picker-option @(result.Option.Id == inspected ? "selected" : null)"
+        aria-pressed="@(ConfirmText is not null ? (result.Option.Id == inspected).ToString().ToLowerInvariant() : null)"
+        data-menu-item data-picker-index="@result.Index" title="@result.Option.Name"
+        @onfocus="() => inspected = result.Option.Id" @onclick="() => SelectOption(result.Option.Id)">
+        @if (result.Option.Icon is IconKind icon)
+        {
+            <span class="picker-icon"><UiIcon Kind="icon" GameKey="@result.Option.GameKey" /></span>
+        }
+        <span class="picker-option-text">
+            <strong>@result.Option.Name</strong>
+            @if (result.Option.Detail.Length > 0) { <small>@result.Option.Detail</small> }
+        </span>
+        @if (result.Option.Tag.Length > 0) { <span class="tag">@result.Option.Tag</span> }
+    </button>;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(previousOptions, Options))
+        {
+            return;
+        }
+        previousOptions = Options;
+        Categories = DistinctValues(Options.Select(option => option.Category));
+        Attributes = DistinctValues(Options.Select(option => option.Attribute));
+        HasLevels = Options.Any(option => option.Level.HasValue);
+        inspected = Selected;
+        Filter();
+        scrollTo = InspectedIndex;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("xcx.openDialog", dialog);
+        }
+        if (scrollTo is int index)
+        {
+            scrollTo = null;
+            await JS.InvokeVoidAsync("xcx.scrollPicker", dialog, index);
+        }
+    }
+
+    private static string[] DistinctValues(IEnumerable<string?> values) =>
+        values.OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private void Search(ChangeEventArgs args) => ApplyFilter(args, value => search = value);
+
+    private void ApplyFilter(ChangeEventArgs args, Action<string> set)
+    {
+        set(args.Value?.ToString() ?? "");
+        Refresh();
+    }
+
+    private void ClearFilters()
+    {
+        category = attributeFilter = minLevel = maxLevel = levelSort = "";
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        inspected = null;
+        Filter();
+        revision++;
+        scrollTo = 0;
+    }
+
+    private void Filter()
+    {
+        var words = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int? minimum = int.TryParse(minLevel, out int low) ? low : null;
+        int? maximum = int.TryParse(maxLevel, out int high) ? high : null;
+        var filtered = Options.Where(option =>
+            (minimum is null || maximum is null || minimum <= maximum) &&
+            (category.Length == 0 || option.Category == category) &&
+            (attributeFilter.Length == 0 || option.Attribute == attributeFilter) &&
+            (minimum is null || (option.MaximumLevel ?? option.Level) >= minimum) &&
+            (maximum is null || option.Level <= maximum) &&
+            words.All(word => option.Name.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                option.Id.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                option.Detail.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                option.Tag.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                option.Category?.Contains(word, StringComparison.OrdinalIgnoreCase) == true ||
+                option.Attribute?.Contains(word, StringComparison.OrdinalIgnoreCase) == true ||
+                option.SearchTerms?.Contains(word, StringComparison.OrdinalIgnoreCase) == true));
+        filtered = levelSort switch
+        {
+            "low" => filtered.OrderBy(option => option.Level ?? 0),
+            "high" => filtered.OrderByDescending(option => option.Level ?? 0),
+            _ => filtered,
+        };
+        Matches = filtered.Select((option, index) => new Result(option, index)).ToArray();
+        matchById = Matches.ToDictionary(result => result.Option.Id, StringComparer.Ordinal);
+        if (Inspected is null && Matches.Length > 0)
+        {
+            inspected = Matches[0].Option.Id;
+        }
+    }
+
+    private Task SelectOption(string id)
+    {
+        if (ConfirmText is null)
+        {
+            return Choose.InvokeAsync(id);
+        }
+        inspected = id;
+        return Task.CompletedTask;
+    }
+
+    private Task Confirm() => Inspected is { } option ? Choose.InvokeAsync(option.Id) : Task.CompletedTask;
+    private Task Close() => Dismiss.InvokeAsync();
+    private Task OnKey(KeyboardEventArgs args) => args.Key == "Escape" ? Close() : Task.CompletedTask;
+}

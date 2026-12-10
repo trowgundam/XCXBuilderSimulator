@@ -1,0 +1,1601 @@
+{
+  "statuses": {
+    "1": "Stagger",
+    "2": "Flinch",
+    "3": "Topple",
+    "4": "",
+    "5": "Launch",
+    "6": "Knockback",
+    "7": "Stun",
+    "8": "Bind",
+    "9": "Sleep",
+    "10": "Taunt",
+    "11": "Control",
+    "12": "",
+    "13": "Virus",
+    "14": "Blackout",
+    "15": "Fatigue",
+    "16": "Slow Arts",
+    "17": "",
+    "18": "Physical Res Down",
+    "19": "Beam Res Down",
+    "20": "Ether Res Down",
+    "21": "Thermal Res Down",
+    "22": "Electric Res Down",
+    "23": "Gravity Res Down",
+    "24": "Time Bomb",
+    "25": "",
+    "26": "Debuff Res Down",
+    "27": "HP Recovery Down",
+    "28": "Blaze",
+    "29": "Shock",
+    "30": "Appendage Lost",
+    "31": "Max TP Down",
+    "32": "Pull",
+    "33": "Crash",
+    "34": "Appendage Lost",
+    "35": "Melee Accuracy Up",
+    "36": "Ranged Accuracy Up",
+    "37": "Evasion Up",
+    "38": "Melee Attack Up",
+    "39": "Ranged Attack Up",
+    "40": "Potential Up",
+    "41": "Physical Res Up",
+    "42": "Beam Res Up",
+    "43": "Ether Res Up",
+    "44": "Thermal Res Up",
+    "45": "Electric Res Up",
+    "46": "Gravity Res Up",
+    "47": "Barrier",
+    "48": "Supercharge",
+    "49": "Decoy",
+    "50": "Critical Power",
+    "51": "Effect Stasis",
+    "52": "Defending",
+    "53": "Invincibility",
+    "54": "Weather Immunity",
+    "55": "Terrain Immunity",
+    "56": "Defensive Stance",
+    "57": "Shadowrunner",
+    "58": "Early Bird",
+    "59": "Full Specs",
+    "60": "Offensive Stance",
+    "61": "Medic Free",
+    "62": "Iron Prison",
+    "63": "Thirsty Edge",
+    "64": "Killing Machine",
+    "65": "Geolibrium",
+    "66": "Astrolibrium",
+    "67": "Samurai Soul",
+    "68": "Gunforce",
+    "69": "Supershield",
+    "70": "Enhanced Stand",
+    "71": "Speed Demon",
+    "72": "Astral Horizon",
+    "73": "Novalibrium",
+    "74": "Astral Protection",
+    "75": "Ghost Sniper",
+    "76": "Boost Barrel",
+    "77": "Raijin",
+    "78": "Overclock",
+    "79": "Titan Recharge",
+    "80": "Master Gunner",
+    "81": "Crisis Zone",
+    "82": "Flamehand",
+    "83": "Dual Dynamo",
+    "84": "Recuperate",
+    "85": "Secondary Speed",
+    "86": "",
+    "87": "",
+    "88": "Enraged",
+    "89": "Calm",
+    "90": "Unhinged",
+    "91": "Aware",
+    "92": "",
+    "93": "",
+    "94": "",
+    "95": "",
+    "96": "",
+    "97": "HP Support",
+    "98": "Ranged Master",
+    "99": "Melee Master",
+    "100": "Drop Sensor",
+    "101": "Critical Master",
+    "102": "Defense Support",
+    "103": "R&D Support",
+    "104": "TP Support",
+    "105": "",
+    "106": "",
+    "107": "",
+    "108": "",
+    "109": "",
+    "110": "All Attribute Res Down",
+    "111": "",
+    "112": "Elemental Shift (Physical)",
+    "113": "Elemental Shift (Beam)",
+    "114": "Elemental Shift (Ether)",
+    "115": "Elemental Shift (Thermal)",
+    "116": "Elemental Shift (Electric)",
+    "117": "Elemental Shift (Gravity)",
+    "118": "All Stats Up",
+    "119": "Howling Soul",
+    "120": "Conduction Rise",
+    "121": "Effect Charge",
+    "122": "Build Arm",
+    "123": "Charged Mantle",
+    "124": "Heroic Tale"
+  },
+  "BTL_ArtsList": {
+    "names": {
+      "2": "Decoy Round",
+      "3": "Furious Blast",
+      "4": "Burst Grenade",
+      "5": "Flash Grenade",
+      "6": "Assault Breaker",
+      "7": "Medic Free",
+      "8": "Takedown Shot",
+      "9": "Power Dive",
+      "10": "Last Stand",
+      "11": "Gunforce",
+      "12": "Flame Grenade",
+      "13": "Assault Hammer",
+      "14": "Infuriate",
+      "16": "Quick Cannon",
+      "17": "Grenade Blitz",
+      "18": "Overclock",
+      "20": "First Down",
+      "21": "Shrapnel",
+      "22": "Eagle Eye",
+      "23": "Sidewinder",
+      "24": "Intercept",
+      "25": "Hawkeye",
+      "26": "Ghost Sniper",
+      "27": "Afterburner",
+      "28": "Slayonet",
+      "30": "Sliding Slinger",
+      "31": "Early Bird",
+      "32": "Violent Streak",
+      "33": "Primer",
+      "34": "Executioner",
+      "35": "Combat Limbo",
+      "36": "Ghostwalker",
+      "37": "Ghost Factory",
+      "38": "Zero Zero",
+      "39": "Sky High",
+      "41": "Bullet Storm",
+      "42": "Hellfire",
+      "43": "Thermal Payload",
+      "44": "Missile Volley",
+      "45": "Enhanced Stand",
+      "46": "Cool Off",
+      "47": "Fire Carnival",
+      "48": "Bullet Twister",
+      "49": "Titan Recharge",
+      "51": "Beam Barrage",
+      "52": "Subterfuge",
+      "53": "Myopic Screen",
+      "54": "Ether Blast",
+      "55": "Gravity Blast",
+      "56": "Gravity Cloak",
+      "57": "Pathogen Blast",
+      "58": "Master Gunner",
+      "59": "Clarity Ray",
+      "60": "Beam Bomber",
+      "62": "Jetstream",
+      "63": "Stellar Ray",
+      "64": "Lightning Cloak",
+      "65": "Starlight Kick",
+      "66": "Astral Protection",
+      "67": "Shooting Star",
+      "68": "Dual Dynamo",
+      "69": "Gravity Lunge",
+      "70": "Tacit Censure",
+      "72": "Rising Blade",
+      "73": "Defensive Stance",
+      "74": "Offensive Stance",
+      "75": "Magnum Edge",
+      "76": "Tornado Blade",
+      "77": "Burning Slash",
+      "78": "Incendiary Edge",
+      "79": "Samurai Soul",
+      "80": "Ultraslash",
+      "81": "Blossom Dance",
+      "82": "True Stream Edge",
+      "84": "Arcing Horn",
+      "85": "Hair Trigger",
+      "86": "Spiral Horn",
+      "87": "Overwhelm",
+      "88": "Speed Demon",
+      "89": "Raijin",
+      "90": "Trident Buster",
+      "91": "Balance Breaker",
+      "92": "Vortex",
+      "93": "Maximum Voltage",
+      "95": "Back Slash",
+      "96": "Killing Machine",
+      "97": "Side Slash",
+      "98": "Stream Edge",
+      "99": "Shadowrunner",
+      "100": "Thirsty Edge",
+      "101": "Blood Sacrifice",
+      "102": "Upper Hand",
+      "103": "Hundred Shells",
+      "104": "Electric Surge",
+      "105": "Shadowstrike",
+      "106": "Crisis Zone",
+      "107": "Seventh Edge",
+      "109": "Wild Down",
+      "110": "Flame Cloak",
+      "111": "Trash Talk",
+      "112": "Iron Prison",
+      "113": "Supershield",
+      "114": "Wild Smash",
+      "115": "Reality Rift",
+      "116": "Bombardier",
+      "117": "Shield Wall",
+      "118": "Drum Roll",
+      "119": "Mindstorm",
+      "120": "Atomic Hit",
+      "121": "Flamehand",
+      "123": "Screamer",
+      "124": "Absorber Skin",
+      "125": "Servant Sacrifice",
+      "126": "Full Specs",
+      "127": "Repair",
+      "128": "Energy Source",
+      "129": "Brainjack",
+      "130": "Dispel",
+      "131": "Black Butterfly",
+      "132": "Recuperate",
+      "133": "Chrome Armor",
+      "134": "Slit Edge",
+      "136": "Smooth Recovery",
+      "137": "Black Bane",
+      "138": "Secondary Speed",
+      "140": "Geolibrium",
+      "141": "Astrolibrium",
+      "142": "Starfall Blade",
+      "143": "Starfall Rondo",
+      "144": "Astral Purge",
+      "145": "Astral Horizon",
+      "146": "Galactic Cataclysm",
+      "147": "Astral Heal",
+      "148": "Novalibrium",
+      "149": "Starfall Blossom",
+      "150": "Starlight Duster",
+      "151": "Essence Exchange",
+      "152": "Phenomenon",
+      "153": "Boost Barrel",
+      "154": "Sniper Barrel",
+      "155": "Missile Barrel",
+      "156": "Cannon Barrel",
+      "322": "Howling Soul",
+      "323": "Hercules Blow",
+      "324": "Effect Charge",
+      "325": "Bahamut Wave",
+      "326": "Conduction Rise",
+      "327": "Heroic Tale",
+      "328": "Mind Shift",
+      "329": "Sky Sunder"
+    },
+    "targets": {
+      "313": "Single Enemy",
+      "314": "Nearby Enemies",
+      "315": "Enemy Vicinity",
+      "316": "Enemies Ahead",
+      "317": "Enemies Ahead",
+      "318": "Self",
+      "319": "One Ally",
+      "320": "Nearby Allies",
+      "321": "Other Allies"
+    },
+    "descriptions": {
+      "158": [
+        "Applies Taunt",
+        "TP increase with Morale"
+      ],
+      "159": [
+        "Weapon damage",
+        "Damage in melee combos increase"
+      ],
+      "160": [
+        "Thermal damage",
+        "Applies Blaze",
+        "Damage increase against toppled targets"
+      ],
+      "161": [
+        "Electric damage",
+        "Applies Blackout"
+      ],
+      "162": [
+        "Physical damage",
+        "Applies Stun from behind"
+      ],
+      "163": [
+        "Debuff resistance increase",
+        "Automatic revival when incapacitated"
+      ],
+      "164": [
+        "Weapon damage",
+        "Applies Topple on mechanoids"
+      ],
+      "165": [
+        "Provides Supercharge",
+        "Evade all attacks during execution"
+      ],
+      "166": [
+        "Allies' TP increase"
+      ],
+      "167": [
+        "Ranged attack increase",
+        "Critical chance increase",
+        "Secondary cooldown reduction"
+      ],
+      "168": [
+        "Thermal damage",
+        "Applies Blaze",
+        "Damage increase against toppled targets"
+      ],
+      "169": [
+        "Physical damage",
+        "Applies Topple"
+      ],
+      "170": [
+        "Applies Taunt to draw the target's attacks"
+      ],
+      "172": [
+        "Thermal damage",
+        "Applies Blaze",
+        "Damage in melee combos increase"
+      ],
+      "173": [
+        "Thermal damage"
+      ],
+      "174": [
+        "HP recovery when using Arts",
+        "Fuel recovery of parked Skells increase"
+      ],
+      "176": [
+        "Weapon damage",
+        "Applies Topple on humanoids"
+      ],
+      "177": [
+        "Weapon damage",
+        "Appendage damage increase"
+      ],
+      "178": [
+        "Provides Ranged Accuracy Up",
+        "Provides Ranged Attack Up"
+      ],
+      "179": [
+        "Weapon damage",
+        "Applies Debuff Res Down"
+      ],
+      "180": [
+        "Weapon damage",
+        "Applies Stun"
+      ],
+      "181": [
+        "Provides Critical Power"
+      ],
+      "182": [
+        "Critical chance increase",
+        "TP with criticals increase",
+        "Ranged accuracy increase"
+      ],
+      "183": [
+        "Weapon damage",
+        "Damage in ranged combos increase"
+      ],
+      "184": [
+        "Weapon damage",
+        "Damage in melee combos increase"
+      ],
+      "186": [
+        "Weapon damage",
+        "TP increase from the side"
+      ],
+      "187": [
+        "Critical Power tier increase",
+        "Critical chance increase",
+        "Evasion increase"
+      ],
+      "188": [
+        "Weapon damage",
+        "TP with criticals increase"
+      ],
+      "189": [
+        "Provides Critical Power",
+        "TP increase"
+      ],
+      "190": [
+        "Weapon damage",
+        "Damage in ranged combos increase"
+      ],
+      "191": [
+        "Provides Effect Stasis"
+      ],
+      "192": [
+        "Provides Decoy",
+        "Evade all attacks during execution"
+      ],
+      "193": [
+        "Provides Decoy",
+        "Evade all attacks during execution"
+      ],
+      "194": [
+        "Weapon damage",
+        "TP in melee combos increase"
+      ],
+      "195": [
+        "Physical damage",
+        "Damage in melee combos increase",
+        "Applies Stun"
+      ],
+      "197": [
+        "Weapon damage",
+        "Applies Flinch on humanoids"
+      ],
+      "198": [
+        "Weapon damage",
+        "Damage increase with an active aura"
+      ],
+      "199": [
+        "Thermal damage",
+        "Damage increase against toppled targets"
+      ],
+      "200": [
+        "Thermal damage",
+        "Applies Thermal Res Down"
+      ],
+      "201": [
+        "Auto-attack damage increase",
+        "HP regeneration"
+      ],
+      "202": [
+        "Debuff cleanse",
+        "Trade your aura for TP with an active aura"
+      ],
+      "203": [
+        "Thermal damage"
+      ],
+      "204": [
+        "Weapon damage",
+        "TP increase with an active aura"
+      ],
+      "205": [
+        "Bypasses damage reflection",
+        "HP recovery when aura expires",
+        "Secondary cooldown reduction"
+      ],
+      "207": [
+        "Weapon damage",
+        "Damage increase with an active aura"
+      ],
+      "208": [
+        "Applies Debuff Res Down"
+      ],
+      "209": [
+        "Weapon damage",
+        "Applies Blackout"
+      ],
+      "210": [
+        "Ether damage",
+        "Damage increase with an active aura"
+      ],
+      "211": [
+        "Gravity damage",
+        "Applies Topple"
+      ],
+      "212": [
+        "Provides Gravity Res Up"
+      ],
+      "213": [
+        "Applies Virus"
+      ],
+      "214": [
+        "Ranged attack increase",
+        "Potential increase",
+        "Appendage damage increase"
+      ],
+      "215": [
+        "Debuff cleanse",
+        "Provides Ether Res Up"
+      ],
+      "216": [
+        "Weapon damage",
+        "Damage increase with an active aura"
+      ],
+      "218": [
+        "Ether damage",
+        "Applies Stun"
+      ],
+      "219": [
+        "Weapon damage",
+        "Applies Beam Res Down",
+        "Damage increase with an active aura"
+      ],
+      "220": [
+        "Provides Electric Res Up"
+      ],
+      "221": [
+        "Gravity damage",
+        "Applies Topple"
+      ],
+      "222": [
+        "All attribute resistances increase",
+        "HP recovery when using Arts"
+      ],
+      "223": [
+        "Electric damage",
+        "Applies Shock"
+      ],
+      "224": [
+        "Melee attack increase",
+        "Ranged attack increase",
+        "Potential increase"
+      ],
+      "225": [
+        "Gravity damage",
+        "Applies Topple",
+        "Damage in melee combos increase"
+      ],
+      "226": [
+        "Applies Virus"
+      ],
+      "228": [
+        "Weapon damage",
+        "Damage increase when the enemy is targeting you"
+      ],
+      "229": [
+        "Damage taken reduction",
+        "HP regeneration",
+        "Total melee attack reduction"
+      ],
+      "230": [
+        "Melee accuracy increase",
+        "Total melee attack increase",
+        "Increased incoming damage"
+      ],
+      "231": [
+        "Weapon damage",
+        "Applies Physical Res Down"
+      ],
+      "232": [
+        "Weapon damage",
+        "TP increase with an active aura"
+      ],
+      "233": [
+        "Thermal damage",
+        "Applies Thermal Res Down"
+      ],
+      "234": [
+        "Thermal damage",
+        "Damage in melee combos increase"
+      ],
+      "235": [
+        "Melee auto-attacks gain a blast radius",
+        "Auto-attacks upon taking damage increase",
+        "Secondary cooldown reduction"
+      ],
+      "236": [
+        "Weapon damage",
+        "Damage increase from behind"
+      ],
+      "237": [
+        "Weapon damage",
+        "Applies Stagger",
+        "Immunity to target's attribute resistances"
+      ],
+      "238": [
+        "Weapon damage",
+        "TP increase with Morale"
+      ],
+      "240": [
+        "Electric damage",
+        "Applies Electric Res Down",
+        "Damage in melee combos increase"
+      ],
+      "241": [
+        "Provides Supercharge"
+      ],
+      "242": [
+        "Weapon damage",
+        "Applies Physical Res Down",
+        "Damage in melee combos increase"
+      ],
+      "243": [
+        "Weapon damage",
+        "Applies Fatigue",
+        "Damage scales with remaining HP"
+      ],
+      "244": [
+        "Cooldown when sprinting reduction",
+        "HP recovery"
+      ],
+      "245": [
+        "Critical chance increase",
+        "HP recovery when using Arts",
+        "Electric attacks reflected"
+      ],
+      "246": [
+        "Electric damage",
+        "Applies Shock",
+        "Damage in ranged combos increase"
+      ],
+      "247": [
+        "Weapon damage",
+        "Applies Stagger in melee combos"
+      ],
+      "248": [
+        "Electric damage",
+        "Applies Stun in melee combos"
+      ],
+      "249": [
+        "Weapon damage",
+        "Damage increase after losing your Skell"
+      ],
+      "251": [
+        "Weapon damage",
+        "Damage increase from behind"
+      ],
+      "252": [
+        "Melee accuracy increase",
+        "Melee attack increase",
+        "Potential increase"
+      ],
+      "253": [
+        "Weapon damage",
+        "Applies Fatigue",
+        "Damage increase from the side"
+      ],
+      "254": [
+        "Weapon damage",
+        "Damage in ranged combos increase"
+      ],
+      "255": [
+        "Potential increase",
+        "Damage increase from behind",
+        "Prevents enemies from detecting you"
+      ],
+      "256": [
+        "HP recovery when landing melee attacks"
+      ],
+      "257": [
+        "Trade half your current HP for 1,000 TP"
+      ],
+      "258": [
+        "Provides Critical Power"
+      ],
+      "259": [
+        "Weapon damage",
+        "Damage increase from behind"
+      ],
+      "260": [
+        "Ether damage. Damage increases as HP falls"
+      ],
+      "261": [
+        "Weapon damage",
+        "Applies Stagger",
+        "Damage increase from behind"
+      ],
+      "262": [
+        "Auto-attack intervals reduction",
+        "Damage increases as HP falls",
+        "Drains HP over time"
+      ],
+      "263": [
+        "Weapon damage",
+        "TP in ranged combos increase"
+      ],
+      "265": [
+        "Weapon damage",
+        "Applies Topple"
+      ],
+      "266": [
+        "Provides Thermal Res Up"
+      ],
+      "267": [
+        "Applies Taunt",
+        "TP increase with Morale"
+      ],
+      "268": [
+        "Provides Physical Res Up",
+        "Proximity spike activates"
+      ],
+      "269": [
+        "Physical attacks reflected",
+        "Damage taken reduction",
+        "Immunity to Stun"
+      ],
+      "270": [
+        "Weapon damage",
+        "Damage increase against toppled targets"
+      ],
+      "271": [
+        "Weapon damage",
+        "Applies Slow Arts"
+      ],
+      "272": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "273": [
+        "Provides Barrier"
+      ],
+      "274": [
+        "Weapon damage",
+        "Applies Physical Res Down",
+        "Damage increase in a melee combo"
+      ],
+      "275": [
+        "HP recovery",
+        "Provides Potential Up"
+      ],
+      "276": [
+        "Weapon damage",
+        "Appendage damage increase"
+      ],
+      "277": [
+        "Debuff resistances increase",
+        "Immunity to terrain effects",
+        "Counter spike activates"
+      ],
+      "279": [
+        "Applies Sleep"
+      ],
+      "280": [
+        "Provides Barrier"
+      ],
+      "281": [
+        "HP and TP when controlling a target increase",
+        "Chance to destroy the target"
+      ],
+      "282": [
+        "Potential increase",
+        "Ranged attack increase",
+        "Ether resistance increase"
+      ],
+      "283": [
+        "Debuff cleanse",
+        "HP recovery"
+      ],
+      "284": [
+        "TP increase",
+        "Potential increase"
+      ],
+      "285": [
+        "Take control of the enemy as an ally"
+      ],
+      "286": [
+        "Ether damage",
+        "Dispel one random target buff"
+      ],
+      "287": [
+        "Ether damage",
+        "Applies Ether Res Down",
+        "Shorter aura duration"
+      ],
+      "288": [
+        "Evasion increase",
+        "HP regeneration"
+      ],
+      "289": [
+        "Provides Physical Res Up"
+      ],
+      "290": [
+        "Weapon damage",
+        "Damage increase from the side"
+      ],
+      "292": [
+        "HP recovery",
+        "Provides Evasion Up"
+      ],
+      "293": [
+        "Ether damage",
+        "Damage increases for each target debuff"
+      ],
+      "294": [
+        "Secondary cooldown reduction",
+        "Auto-attack intervals reduction"
+      ],
+      "296": [
+        "Beam resistance increase",
+        "HP regeneration",
+        "Immunity to terrain effects"
+      ],
+      "297": [
+        "Beam attacks reflected",
+        "Beam damage increase"
+      ],
+      "298": [
+        "Weapon damage",
+        "Damage in melee combos increase"
+      ],
+      "299": [
+        "Weapon damage",
+        "Damage in melee combos increase"
+      ],
+      "300": [
+        "Debuff cleanse"
+      ],
+      "301": [
+        "Provides Astral Heal and Astral Purge to all allies",
+        "Wider area-of-effect attacks"
+      ],
+      "302": [
+        "Beam damage",
+        "Damage increase with an active aura"
+      ],
+      "303": [
+        "HP recovery",
+        "Appendage HP recovery while piloting a Skell"
+      ],
+      "304": [
+        "Provides Supercharge upon taking damage",
+        "Counter spike activates"
+      ],
+      "305": [
+        "Weapon damage",
+        "TP increase from the front"
+      ],
+      "306": [
+        "Weapon damage",
+        "Applies Gravity Res Down",
+        "Damage in melee combos increase"
+      ],
+      "307": [
+        "Exchange current HP and TP"
+      ],
+      "308": [
+        "Ether damage",
+        "Applies Ether Res Down"
+      ],
+      "309": [
+        "Secondary cooldown reduction",
+        "Auto-attack intervals reduction",
+        "Potential increase"
+      ],
+      "310": [
+        "Ether damage",
+        "Applies Stun against targets with Shock"
+      ],
+      "311": [
+        "Electric damage",
+        "Applies Shock",
+        "Damage increase with an active aura"
+      ],
+      "312": [
+        "Gravity damage",
+        "Applies Topple",
+        "Damage in ranged combos increase"
+      ],
+      "330": [
+        "Melee attack, ranged attack and potential increase",
+        "Revive one random downed ally"
+      ],
+      "331": [
+        "Weapon damage",
+        "Damage increases as HP falls"
+      ],
+      "332": [
+        "Weapon damage",
+        "Next Art satisfies its positional or combo trigger"
+      ],
+      "333": [
+        "Weapon damage",
+        "Spreads the target's debuffs"
+      ],
+      "334": [
+        "Ether damage",
+        "Blaze and Shock damage inflicted on enemies increase"
+      ],
+      "335": [
+        "Applies Control",
+        "Increase the target's level",
+        "Chance to improve treasure rank"
+      ],
+      "336": [
+        "Weapon damage",
+        "Clear enemy debuffs for TP based on their tiers"
+      ],
+      "337": [
+        "Beam damage",
+        "Damage increases for each target debuff"
+      ]
+    }
+  },
+  "BTL_DlArtsList": {
+    "names": {
+      "33": "Breaker Blade",
+      "34": "Tornado Shot",
+      "35": "Trash Compactor",
+      "36": "Megabeam Slash",
+      "37": "Breaker Crush",
+      "38": "Collapsar Edge",
+      "39": "Dark Edge",
+      "40": "Strike Launcher",
+      "41": "Hyper Railgun",
+      "42": "Dragon's Maw",
+      "43": "Meteor Launcher",
+      "44": "Spread Shot",
+      "45": "Boa Constrictor",
+      "46": "Gatling Beam",
+      "47": "Hyper Burst",
+      "48": "Maximal Shot",
+      "49": "Stinger Missile",
+      "50": "Stinger Missile",
+      "51": "Stinger Missile",
+      "52": "Homing Beam",
+      "53": "Flash Grenade",
+      "54": "Bolt Maelstrom",
+      "55": "Splash Beam",
+      "56": "Gatling Shield",
+      "57": "Beam Shield",
+      "58": "Rocket Shield",
+      "59": "Gravity Shield",
+      "60": "Thermal Bomber",
+      "61": "Negative Pulse",
+      "62": "Negative Pulse",
+      "63": "Drone Shot",
+      "64": "Chain Vulcan",
+      "65": "Beam Vulcan",
+      "66": "Rail Cannon",
+      "67": "Plasma Cannon",
+      "68": "Pulse Laser",
+      "69": "Noise Cannon",
+      "70": "Multi Missile",
+      "71": "Multi Missile",
+      "72": "Homing Arrow",
+      "73": "Devil's Tongue",
+      "74": "EM Snare",
+      "75": "Flame Grenade",
+      "76": "Hyper Missile",
+      "77": "Hyper Missile",
+      "78": "Phoenix Wings",
+      "79": "Support Shelter",
+      "81": "Jammer",
+      "82": "Jammer",
+      "84": "Jammer",
+      "85": "Jammer",
+      "86": "Jammer",
+      "87": "Jammer",
+      "88": "Jammer",
+      "89": "Jammer",
+      "90": "Shield Cloak",
+      "91": "Shield Cloak",
+      "92": "Shield Cloak",
+      "93": "Shield Cloak",
+      "94": "Shield Cloak",
+      "95": "Shield Cloak",
+      "96": "Beam Cloak",
+      "97": "Beam Cloak",
+      "98": "Beam Cloak",
+      "99": "Beam Cloak",
+      "100": "Beam Cloak",
+      "101": "Beam Cloak",
+      "102": "Brachial Vulcan",
+      "103": "Brachial Needle",
+      "104": "Beam Blade",
+      "106": "EM Knuckles",
+      "107": "Beam Saw",
+      "108": "Beam Saber",
+      "109": "Double Beam Edge",
+      "110": "Beam Claw",
+      "111": "Impact Frag",
+      "112": "Impact Frag",
+      "113": "Impact Frag",
+      "114": "Wild Beam",
+      "115": "Tornado Claw",
+      "116": "RFB Missile",
+      "117": "Underhander",
+      "118": "Hyper Rail Cannon",
+      "119": "Fuse Blower",
+      "120": "Maximal Missile",
+      "121": "Ganglion Railgun",
+      "122": "Multi Laser",
+      "123": "Spike Cannon",
+      "124": "Bubble Energy",
+      "125": "Boggle Bomb",
+      "126": "Astriad Flame",
+      "127": "Astriad Tomb",
+      "128": "Sunburst Agony",
+      "129": "Astriad Exile",
+      "130": "Sunburst",
+      "131": "Obliteration Bow",
+      "132": "Astriad Flicker",
+      "133": "Lethal Plane",
+      "134": "Hexad Partican",
+      "135": "EM Zenith Cannon",
+      "136": "Zweihand Quarterer",
+      "137": "Trident Anchor",
+      "138": "Electric Flood",
+      "139": "Voltaic Tusk",
+      "140": "Antimatter Round",
+      "141": "Goliath Piledriver",
+      "142": "Dragoon Lance",
+      "143": "Drone Storm",
+      "144": "Deus Crusher",
+      "145": "Fulsi Flurry",
+      "146": "Detonation Flail",
+      "147": "Megaflame Bullet",
+      "148": "Vajra Flail",
+      "149": "Aghasura Cannon",
+      "150": "Avatara Missile",
+      "151": "Agni Gatling",
+      "457": "Hecaton Piercer",
+      "458": "Shield Mantle",
+      "459": "Charged Mantle",
+      "460": "Hermes Shot",
+      "461": "Chaos Cannon",
+      "462": "Daedalion Wing",
+      "463": "Blade Flurry",
+      "464": "Hyper Blast",
+      "473": "Hunter's Blow",
+      "474": "Gravity Slash",
+      "475": "Hypernova",
+      "476": "Boost Attack",
+      "477": "Gun Form",
+      "478": "Build Arm",
+      "479": "Wing Blade",
+      "480": "Claw Whip"
+    },
+    "targets": {
+      "300": "Single Enemy",
+      "301": "Nearby Enemies",
+      "302": "Enemy Vicinity",
+      "303": "Enemies Ahead",
+      "304": "Enemies Ahead",
+      "305": "Nearby Enemies",
+      "306": "Self",
+      "308": "Nearby Allies"
+    },
+    "descriptions": {
+      "182": [
+        "Physical damage",
+        "Applies Taunt",
+        "Damage increase against toppled targets"
+      ],
+      "183": [
+        "Physical damage",
+        "Applies Stagger from the side"
+      ],
+      "184": [
+        "Physical damage",
+        "Applies Physical Res Down"
+      ],
+      "185": [
+        "Beam damage"
+      ],
+      "186": [
+        "Gravity damage",
+        "Applies Stagger"
+      ],
+      "187": [
+        "Gravity damage",
+        "Applies Stagger"
+      ],
+      "188": [
+        "Beam damage",
+        "Damage increase from behind"
+      ],
+      "189": [
+        "Beam damage",
+        "Applies Beam Res Down",
+        "Damage increase with Morale"
+      ],
+      "190": [
+        "Physical damage",
+        "Appendage damage increase"
+      ],
+      "191": [
+        "Thermal damage",
+        "Applies Thermal Res Down"
+      ],
+      "192": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "193": [
+        "Beam damage",
+        "Applies Debuff Res Down"
+      ],
+      "194": [
+        "Beam damage",
+        "GP increase against bound targets"
+      ],
+      "195": [
+        "Beam damage"
+      ],
+      "196": [
+        "Beam damage",
+        "Applies Beam Res Down"
+      ],
+      "197": [
+        "Beam damage",
+        "Applies Topple on piscinoids"
+      ],
+      "198": [
+        "Thermal damage",
+        "Provides chance of inflicting Blaze"
+      ],
+      "199": [
+        "Beam damage",
+        "Damage increase from above"
+      ],
+      "200": [
+        "Thermal damage",
+        "Damage increase against toppled targets"
+      ],
+      "201": [
+        "Beam damage",
+        "Applies Slow Arts"
+      ],
+      "202": [
+        "Electric damage",
+        "Applies Flinch",
+        "Applies Blackout",
+        "GP on hit increase"
+      ],
+      "203": [
+        "Electric damage",
+        "Applies Shock"
+      ],
+      "204": [
+        "Beam damage"
+      ],
+      "205": [
+        "Physical damage"
+      ],
+      "206": [
+        "Beam damage"
+      ],
+      "207": [
+        "Ether damage",
+        "GP on hit increase"
+      ],
+      "208": [
+        "Gravity damage",
+        "Provides chance of inflicting Stagger"
+      ],
+      "209": [
+        "Thermal damage",
+        "Applies Stagger"
+      ],
+      "210": [
+        "Applies Sleep",
+        "GP increase"
+      ],
+      "211": [
+        "Applies Fatigue",
+        "GP increase"
+      ],
+      "212": [
+        "Beam damage over time"
+      ],
+      "213": [
+        "Physical damage",
+        "Appendage damage increase"
+      ],
+      "214": [
+        "Beam damage",
+        "Damage increase against toppled targets"
+      ],
+      "215": [
+        "Physical damage",
+        "Appendage damage increase"
+      ],
+      "216": [
+        "Electric damage",
+        "Applies Shock"
+      ],
+      "217": [
+        "Thermal damage",
+        "Applies Taunt"
+      ],
+      "218": [
+        "Applies Blackout",
+        "Applies Stagger when the enemy is targeting you"
+      ],
+      "219": [
+        "Applies Fatigue",
+        "Applies Stagger when the enemy is targeting you"
+      ],
+      "220": [
+        "Thermal damage",
+        "Damage increase against toppled targets"
+      ],
+      "221": [
+        "Beam damage"
+      ],
+      "222": [
+        "Beam damage",
+        "GP on hit increase"
+      ],
+      "223": [
+        "Thermal damage",
+        "Damage increase against humanoids"
+      ],
+      "224": [
+        "Applies Slow Arts",
+        "Applies Flinch"
+      ],
+      "225": [
+        "Thermal damage"
+      ],
+      "226": [
+        "Thermal damage",
+        "Damage increase against targets with Blaze"
+      ],
+      "227": [
+        "Ether damage"
+      ],
+      "228": [
+        "Thermal damage",
+        "Applies Taunt"
+      ],
+      "229": [
+        "HP recovery",
+        "Provides Critical Power",
+        "Evade all attacks"
+      ],
+      "230": [
+        "Applies Sleep",
+        "Appendage HP recovery",
+        "Evade all attacks"
+      ],
+      "231": [
+        "Applies Virus",
+        "GP on hit increase",
+        "Evade all attacks"
+      ],
+      "232": [
+        "Applies Physical Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "233": [
+        "Applies Beam Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "234": [
+        "Applies Ether Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "235": [
+        "Applies Electric Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "236": [
+        "Applies Thermal Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "237": [
+        "Applies Gravity Res Down",
+        "Applies Stun",
+        "Evade all attacks",
+        "Steal fuel against mechanoids"
+      ],
+      "238": [
+        "Provides Melee Accuracy Up"
+      ],
+      "239": [
+        "Provides Ranged Accuracy Up"
+      ],
+      "240": [
+        "Provides Evasion Up"
+      ],
+      "241": [
+        "Provides Melee Attack Up"
+      ],
+      "242": [
+        "Provides Ranged Attack Up"
+      ],
+      "243": [
+        "Provides Potential Up"
+      ],
+      "244": [
+        "Provides Physical Res Up",
+        "Appendage HP recovery"
+      ],
+      "245": [
+        "Provides Beam Res Up",
+        "Appendage HP recovery"
+      ],
+      "246": [
+        "Provides Ether Res Up",
+        "Appendage HP recovery"
+      ],
+      "247": [
+        "Provides Electric Res Up",
+        "Appendage HP recovery"
+      ],
+      "248": [
+        "Provides Thermal Res Up",
+        "Appendage HP recovery"
+      ],
+      "249": [
+        "Provides Gravity Res Up",
+        "Appendage HP recovery"
+      ],
+      "250": [
+        "Physical damage",
+        "Applies Taunt"
+      ],
+      "251": [
+        "Ether damage",
+        "GP increase when the enemy is targeting you"
+      ],
+      "252": [
+        "Beam damage",
+        "Damage increase against mechanoids"
+      ],
+      "254": [
+        "Electric damage",
+        "Applies Shock",
+        "Damage increase against bound targets"
+      ],
+      "255": [
+        "Beam damage",
+        "Applies Beam Res Down"
+      ],
+      "256": [
+        "Ether damage",
+        "Applies Debuff Res Down"
+      ],
+      "257": [
+        "Ether damage",
+        "Damage increase against insectoids"
+      ],
+      "258": [
+        "Ether damage",
+        "Steal fuel against bound targets"
+      ],
+      "259": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "260": [
+        "Electric damage",
+        "Applies Taunt"
+      ],
+      "261": [
+        "Ether damage",
+        "Applies Fatigue"
+      ],
+      "262": [
+        "Beam damage",
+        "Damage increase against toppled targets"
+      ],
+      "263": [
+        "Physical damage",
+        "Applies Taunt"
+      ],
+      "264": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "265": [
+        "Thermal damage",
+        "Applies Virus"
+      ],
+      "266": [
+        "Beam damage"
+      ],
+      "267": [
+        "Electric damage",
+        "Applies HP Recovery Down"
+      ],
+      "268": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "269": [
+        "Ether damage",
+        "Damage increase against toppled targets"
+      ],
+      "270": [
+        "Beam damage"
+      ],
+      "271": [
+        "Beam damage",
+        "Applies Fatigue"
+      ],
+      "272": [
+        "Ether damage",
+        "Applies Ether Res Down"
+      ],
+      "273": [
+        "Ether damage",
+        "Applies Slow Arts"
+      ],
+      "274": [
+        "Thermal damage",
+        "Applies Thermal Res Down",
+        "Damage increase against targets with Blaze"
+      ],
+      "275": [
+        "Gravity damage",
+        "Applies Gravity Res Down",
+        "Damage increase against toppled targets"
+      ],
+      "276": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "277": [
+        "Physical damage",
+        "Damage increase against toppled targets"
+      ],
+      "278": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "279": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "280": [
+        "Physical damage",
+        "Damage increase from the side"
+      ],
+      "281": [
+        "Ether damage",
+        "Applies HP Recovery Down"
+      ],
+      "282": [
+        "Beam damage",
+        "Applies Beam Res Down",
+        "Damage increase with Morale"
+      ],
+      "283": [
+        "Physical damage",
+        "Ignores all attribute resistance"
+      ],
+      "284": [
+        "Gravity damage",
+        "Applies Gravity Res Down",
+        "Damage increase when the enemy is targeting you"
+      ],
+      "285": [
+        "Electric damage",
+        "Applies Shock"
+      ],
+      "286": [
+        "Electric damage",
+        "Applies Stun",
+        "Applies Virus",
+        "Damage increase in rain"
+      ],
+      "287": [
+        "Electric damage",
+        "Damage increase in rain"
+      ],
+      "288": [
+        "Gravity damage",
+        "Applies Gravity Res Down"
+      ],
+      "289": [
+        "Physical damage",
+        "Applies Physical Res Down",
+        "Damage increase from behind"
+      ],
+      "290": [
+        "Beam damage",
+        "Applies Beam Res Down"
+      ],
+      "291": [
+        "Physical damage",
+        "Applies Physical Res Down"
+      ],
+      "292": [
+        "Physical damage",
+        "Applies Physical Res Down",
+        "Damage increase against ultrafauna"
+      ],
+      "293": [
+        "Beam damage",
+        "Applies Beam Res Down",
+        "Evade all attacks",
+        "Appendage HP recovery"
+      ],
+      "294": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "295": [
+        "Thermal damage",
+        "Applies Thermal Res Down"
+      ],
+      "296": [
+        "Physical damage",
+        "Damage increase from the front"
+      ],
+      "297": [
+        "Ether damage",
+        "Applies Ether Res Down"
+      ],
+      "298": [
+        "Thermal damage",
+        "Applies Blaze"
+      ],
+      "299": [
+        "Ether damage",
+        "Damage increase from the side"
+      ],
+      "465": [
+        "Physical damage",
+        "Applies Stagger"
+      ],
+      "466": [
+        "Provides Barrier"
+      ],
+      "467": [
+        "Provides Melee Attack Up",
+        "Provides Ranged Attack Up"
+      ],
+      "468": [
+        "Gravity damage over time"
+      ],
+      "469": [
+        "Ether damage",
+        "Applies Slow Arts"
+      ],
+      "470": [
+        "Ether damage",
+        "Applies Ether Res Down"
+      ],
+      "471": [
+        "Ether damage",
+        "Applies Taunt"
+      ],
+      "472": [
+        "Ether damage",
+        "Applies Fatigue"
+      ],
+      "481": [
+        "Gravity damage",
+        "Applies Topple",
+        "Evade all attacks"
+      ],
+      "482": [
+        "Gravity damage",
+        "Damage increase from the front"
+      ],
+      "483": [
+        "Gravity damage",
+        "Applies Slow Arts"
+      ],
+      "484": [
+        "Physical damage"
+      ],
+      "485": [
+        "Physical damage",
+        "Applies Taunt"
+      ],
+      "486": [
+        "Provides Melee Attack Up",
+        "Provides Critical Chance Up",
+        "Provides Evasion Up"
+      ],
+      "487": [
+        "Physical damage",
+        "Applies Stagger",
+        "Damage increase when the enemy is targeting you"
+      ],
+      "488": [
+        "Beam damage",
+        "Applies Debuff Res Down"
+      ]
+    }
+  }
+}

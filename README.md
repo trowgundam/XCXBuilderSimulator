@@ -1,0 +1,66 @@
+# XCX Build Simulator
+
+A local build planner for Xenoblade Chronicles X: Definitive Edition 2.0.0. Run it with the .NET 10 SDK.
+
+```sh
+dotnet run --project Web
+```
+
+Open the URL printed by the dev server. The simulator assumes all classes, weapon masteries, and unlocks are available. The browser saves each named build. The saved-build picker shows each build's level, class, weapon types, and Skell. **Manage builds** lists every saved build and has controls for creating a build and downloading a library backup. Each row has buttons to duplicate, export, or delete that build. You can undo the last deletion until the page reloads.
+
+The export button opens options to download that build as JSON or copy a compressed base64 code. **Import build** accepts either format and can also restore a library backup. Imports add builds to the library and give any duplicate names a numbered suffix.
+
+Select an equipment slot to see its stats, traits, and augments alongside the live build totals. In the Arts menu, hover or focus an icon to preview the Art, or click an icon in the list to equip or remove it. Drag an equipped ground Art to another slot or focus it and use Shift with the left or right arrow key. Dropping on an occupied slot swaps the Arts. Removing an Art leaves its slot empty. Use the arrow keys to move through focused menu rows. In a picker, press Down from the search field to move to the results, Enter on the highlighted result to confirm, or Escape to close the picker.
+
+The Skills tab shows equipped slots above rows of class skill icons. Click an icon in the list to equip or remove it. Hover or focus an icon to see its effect and acquisition rank. The details panel lets you change a skill's equipped rank or compare effects across ranks. Use the red × on an equipped Art or skill to remove it from its slot. Catalog pickers scroll continuously and provide filters for the data available in each list.
+
+Skell gear has separate Weapons, Armor, and Frame augments tabs. Each position in the Weapons tab's Art palette belongs to a weapon mount. Select an Art to inspect its mount. Clear any conflicting mounts before equipping a weapon that needs more than one slot. Frames with fixed loadouts allow augment changes in their available sockets.
+
+`Shared` contains the catalog, build format, stat calculations, and combat timeline. A desktop app can use the same assembly without a browser or Blazor reference. `Web` handles editing and browser storage.
+
+## Catalog
+
+The checked-in catalog comes from the 2.0.0 cartridge. Regenerate it from the local BDAT export and the matching resource archive. The importer reads `common` and `common_ms` from the same export. It makes no network requests.
+
+```sh
+python tools/project_appendages.py \
+  "Non-Git Resources/path/to/export" \
+  "Non-Git Resources/path/to/sts.arh" \
+  "Non-Git Resources/appendages.json"
+python tools/import_catalog.py \
+  --tables "Non-Git Resources/path/to/export" \
+  --appendages "Non-Git Resources/appendages.json"
+```
+
+The appendage projector uses the system xxHash library and `zstd` to read the archive. Keep game files, keys, and raw exports in `Non-Git Resources/`. Appendage selectors use the resource IDs because the game supplies a generic appendage label. The data includes multiple internal variants with the same display name. IDs distinguish them.
+
+The game’s shop tables identify which variants can be installed in each socket. Variants with no shop classification still appear as innate traits when equipment references them. Existing saves preserve installed variants whose socket category is unresolved.
+
+## Game icons
+
+The PNG atlases live in `Web/wwwroot/game-icons/atlases/` and are served under `game-icons/atlases/`. The web build embeds the sprite index. Entries without a mapped sprite use the built-in symbols.
+
+The character plate, menu rail, rings, Skell mark, and skill-slot placeholders in `Web/wwwroot/menu-art/` are converted Definitive Edition menu textures.
+
+The converter uses xc3_tex and Pillow. It reads the extracted `.wilay` archives and named common BDAT tables from `Non-Git Resources/`. Rebuild or publish after regenerating the PNGs and sprite index. [xc3_tex download](https://github.com/ScanMountGoat/xc3_lib/releases/tag/v0.22.0)
+
+```sh
+python tools/export_icons.py /path/to/xc3_tex \
+  "Non-Git Resources/path/to/icon-archives" \
+  "Non-Git Resources/path/to/export/common" \
+  Web/wwwroot/game-icons
+```
+
+## Calculation coverage
+
+Equipment pickers can filter by weapon type, attribute, and level. Search also matches effect descriptions. The preview shows each effect separately from its calculation coverage.
+
+The stat sheet uses the executable’s level and class rounding and its separate equipment and skill caps for supported stats. Skell frame HP and armor appendage HP are separate values.
+
+Ground damage estimates use the executable’s attack and accuracy inputs, weapon stability, hit and critical rolls, defense, resistance, appendage hardness, and damage cap. The Art-specific cooldown table controls post-cap bonuses. The modifiers list shows how supported skills, augments, statuses, and Overdrive affect the selected hit. Expected damage samples the verified roll distributions and appears when the required inputs are available.
+
+The timeline assumes scheduled hits land when it advances ground Overdrive. It lets you decide whether enemy debuffs land. Blaze and Shock use the triggering normal-hit damage range, and each tick checks the target’s current resistance and Conduction Rise.
+
+Skell Overdrive uses the frame’s effect rows and the executable’s guaranteed phase durations, zero fuel use, cooldown, accuracy, critical chance, and outgoing attack and damage bonuses. The timeline stops at the first random extension and deducts GP when Overdrive ends. Random extensions and cockpit triggers, incoming and reflected damage, and some conditional effects remain unresolved. Combat results identify omitted effects where applicable.
+
+Run the calculator’s regression checks with `dotnet run --project tools/CombatChecks`.

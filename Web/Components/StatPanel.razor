@@ -1,0 +1,89 @@
+<aside id="build-stats" class="stat-panel" aria-label="Build stats">
+    <section class="panel">
+        <header class="panel-heading">
+            <h2>@(Skell ? "Skell stats" : "Ground stats")</h2>
+            <UiIcon Kind="IconKind.Vitals" CssClass="panel-icon" />
+        </header>
+        @if (Skell && Build.FrameId is null)
+        {
+            <p class="empty">Select a Skell frame to see its stats.</p>
+        }
+        else
+        {
+            <div class="primary-stat">
+                <span>Max HP</span>
+                <strong data-testid="max-hp">@Sheet[Stat.Hp].ToString("N0")</strong>
+            </div>
+            <dl class="summary-stats">
+                @foreach (Stat stat in Summary)
+                {
+                    <div>
+                        <dt>@Labels.StatName(stat, Skell)</dt>
+                        <dd data-stat="@stat">@Sheet[stat].ToString("N0")</dd>
+                    </div>
+                }
+            </dl>
+            @if (!Skell)
+            {
+                <dl class="summary-stats attack-totals">
+                    <div><dt>Total melee attack</dt><dd>@((Sheet[Stat.MeleeAttack] + Melee.Power).ToString("N0"))</dd></div>
+                    <div><dt>Total ranged attack</dt><dd>@((Sheet[Stat.RangedAttack] + Ranged.Power).ToString("N0"))</dd></div>
+                </dl>
+            }
+            <div class="resistance-block">
+                <h3>Attribute resistance</h3>
+                <dl class="resistances">
+                    @foreach (Stat stat in Resistances)
+                    {
+                        int value = Sheet[stat];
+                        <div>
+                            <dt><UiIcon Kind="@ResistIcon(stat)" CssClass="@($"element-icon {stat.ToString().ToLowerInvariant()}")" /> @stat</dt>
+                            <dd class="@(value < 0 ? "negative" : value > 0 ? "positive" : "")">@Signed(value)</dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+            <details class="stat-breakdown">
+                <summary>Stat breakdown</summary>
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th scope="col">Stat</th><th scope="col">Base</th><th scope="col">Gear</th><th scope="col">Flat</th><th scope="col">%</th><th scope="col">Total</th></tr></thead>
+                        <tbody>
+                        @foreach (var row in Sheet.Values.Values.Where(s => Skell || s.Stat != Stat.Fuel))
+                        {
+                            <tr><th scope="row">@Labels.StatName(row.Stat, Skell)</th><td>@row.Base</td><td>@Signed(row.Equipment)</td>
+                                <td>@Signed(row.Flat)</td><td>@Signed(row.Percent)</td><td>@row.Total</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            @if (Sheet.Unmodeled.Count > 0)
+            {
+                <details class="stat-breakdown">
+                    <summary>@Sheet.Unmodeled.Count effects excluded from calculations</summary>
+                    <ul class="detail-list">@foreach (string effect in Sheet.Unmodeled) { <li>@effect</li> }</ul>
+                </details>
+            }
+        }
+    </section>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public BuildDocument Build { get; set; } = null!;
+    [Parameter, EditorRequired] public StatSheet Sheet { get; set; } = null!;
+    [Parameter, EditorRequired] public WeaponStats Melee { get; set; } = null!;
+    [Parameter, EditorRequired] public WeaponStats Ranged { get; set; } = null!;
+    [Parameter] public bool Skell { get; set; }
+
+    private static readonly Stat[] Resistances = [Stat.Physical, Stat.Beam, Stat.Ether, Stat.Thermal, Stat.Electric, Stat.Gravity];
+    private IEnumerable<Stat> Summary =>
+        new[] { Stat.MeleeAttack, Stat.RangedAttack, Stat.MeleeAccuracy, Stat.RangedAccuracy, Stat.Evasion,
+                Stat.Potential, Stat.Defense, Stat.Resource, Stat.Fuel }.Where(stat => Skell || stat != Stat.Fuel);
+
+
+    private static IconKind ResistIcon(Stat stat) =>
+        BuildIcons.AttributeIcon((XCXBuilderSimulator.Shared.Attribute)((int)stat - (int)Stat.Physical + 1));
+
+    private static string Signed(int value) => value.ToString("+0;-0;0");
+}

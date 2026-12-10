@@ -1,0 +1,33 @@
+@if (Details is { } details)
+{
+    @if (details.Facts.Count > 0)
+    {
+        <dl class="inspection-facts">
+            @foreach (var fact in details.Facts)
+            {
+                <div><dt>@fact.Name</dt><dd>@fact.Value</dd></div>
+            }
+        </dl>
+    }
+    @if (ShowEffects)
+    {
+        @if (details.Effects.Count > 0)
+        {
+            <ul class="inspection-effects">
+                @foreach (string effect in details.Effects)
+                {
+                    <li>@effect</li>
+                }
+            </ul>
+        }
+        @if (details.Coverage is not null)
+        {
+            <p class="coverage-note">@details.Coverage</p>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Picker.Inspection? Details { get; set; }
+    [Parameter] public bool ShowEffects { get; set; } = true;
+}

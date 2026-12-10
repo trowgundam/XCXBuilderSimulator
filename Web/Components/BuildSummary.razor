@@ -1,0 +1,31 @@
+@{
+    var characterClass = Catalog.ClassById[Build.ClassId];
+    var frame = Build.FrameId is int id ? Catalog.FrameById.GetValueOrDefault(id) : null;
+    var loadout = $"{WeaponType(GearSlot.Ranged, "No ranged weapon")} / {WeaponType(GearSlot.Melee, "No melee weapon")} / {frame?.Name ?? "No Skell"}";
+}
+<span class="build-summary">
+    <span class="build-summary-icon">
+        <UiIcon Kind="IconKind.Pilot" GameKey="@($"class:{characterClass.Id}")" />
+    </span>
+    <span class="build-summary-main">
+        <span class="build-summary-heading">
+            <strong class="build-summary-name" title="@Build.Name">@Build.Name</strong>
+            <span>Lv. @Build.Level @characterClass.Name</span>
+        </span>
+        <span class="build-summary-gear" title="@loadout">@loadout</span>
+    </span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public BuildDocument Build { get; set; } = null!;
+    [Parameter, EditorRequired] public Catalog Catalog { get; set; } = null!;
+
+    private string WeaponType(GearSlot slot, string empty)
+    {
+        if (!Build.Gear.TryGetValue(slot, out var equipped) || !Catalog.GearById.TryGetValue(equipped.Id, out var gear))
+        {
+            return empty;
+        }
+        return Catalog.WeaponTypes.GetValueOrDefault(gear.WeaponType) ?? gear.Name;
+    }
+}

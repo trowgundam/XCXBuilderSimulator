@@ -1,5 +1,1308 @@
-﻿@page "/"
+@page "/"
+@inject IJSRuntime JS
 
-<PageTitle>XCX Builder Simulator</PageTitle>
+<PageTitle>XCX Build Simulator</PageTitle>
 
-<h1>XCX Builder Simulator</h1>
+@if (catalog is null || library is null)
+{
+    <div class="load-state" role="@(error is null ? "status" : "alert")">
+        <div class="load-panel">
+            <h1>XCX Build Simulator</h1>
+            @if (error is null)
+            {
+                <div class="load-track load-track-catalog" aria-hidden="true"></div>
+            }
+            <p>@(error ?? "Loading game data")</p>
+        </div>
+    </div>
+}
+else
+{
+    <header class="masthead">
+        <a href="." class="brand" aria-label="XCX Build Simulator home">
+            <span class="brand-mark"><UiIcon Kind="IconKind.Pilot" /></span>
+            <span>XCX <b>Build Simulator</b></span>
+        </a>
+        <nav class="menu-ribbon" aria-label="Simulator">
+            @foreach (var navEntry in Sections)
+            {
+                <button type="button" class="nav-button @(active == navEntry.View ? "current" : null)"
+                        aria-current="@(active == navEntry.View ? "page" : null)" @onclick="() => active = navEntry.View">
+                    <UiIcon Kind="navEntry.Icon" />
+                    <span>@navEntry.Title</span>
+                </button>
+            }
+        </nav>
+        <div class="build-actions">
+            <button id="build-switcher" type="button" class="button build-switcher" popovertarget="saved-builds"
+                    aria-label="@($"Saved builds, {build.Name}")">
+                <span>@build.Name</span>
+            </button>
+            <div id="saved-builds" class="build-options" popover="auto" role="group" aria-label="Saved builds" data-menu-list>
+                @foreach (var entry in library.Entries)
+                {
+                    bool selected = entry.Id == library.Current.Id;
+                    <button @key="entry.Id" type="button" class="build-option" data-menu-item autofocus="@selected"
+                            aria-current="@(selected ? "true" : null)" popovertarget="saved-builds" popovertargetaction="hide"
+                            @onclick="() => SwitchBuildAsync(entry.Id)">
+                        <BuildSummary Build="entry.Document" Catalog="catalog" />
+                    </button>
+                }
+            </div>
+            <button type="button" class="button" @onclick="() => showBuildLibrary = true">Manage builds</button>
+        </div>
+    </header>
+
+    <div class="app-layout">
+        @if (library.Deleted is { } deleted)
+        {
+            <div class="delete-status">
+                <span role="status">Deleted @deleted.Document.Name</span>
+                <button type="button" class="button" @onclick="UndoDeleteBuildAsync">Undo delete</button>
+            </div>
+        }
+        <main class="work-area" @key="library.Current.Id">
+            <div class="page-heading">
+                <h1>@ActiveTitle</h1>
+            </div>
+
+            @if (error is not null)
+            {
+                <div class="notice" role="alert">@error <button type="button" class="button" @onclick="() => error = null">Dismiss</button></div>
+            }
+
+            @if (active is Page.Ground or Page.Skell)
+            {
+                bool skell = active == Page.Skell;
+                bool hasFrame = build.FrameId is not null;
+                bool loadout = !skell && SelectedView == EditorView.Equipment;
+                bool arts = SelectedView == EditorView.Arts;
+                <section class="pilot-bar" aria-label="Character settings">
+                    <span class="pilot-emblem">
+                        <UiIcon Kind="@(skell ? IconKind.Skell : IconKind.Pilot)"
+                                GameKey="@(skell ? null : $"class:{build.ClassId}")" />
+                    </span>
+                    <label class="name-field">Build name
+                        <input type="text" maxlength="60" value="@build.Name" @onchange="SetName" />
+                    </label>
+                    <label>Level
+                        <input type="number" min="1" max="99" aria-label="Character level" value="@build.Level" @onchange="SetLevel" />
+                    </label>
+                    <label>Class
+                        <select aria-label="Class" value="@build.ClassId" @onchange="SetClass">
+                            @foreach (var definition in catalog.Classes)
+                            {
+                                <option value="@definition.Id">@definition.Name</option>
+                            }
+                        </select>
+                    </label>
+                    @if (skell)
+                    {
+                        <div class="field frame-field">
+                            <span>Skell frame</span>
+                            <button type="button" class="button frame-button" @onclick="PickFrame">
+                                @((build.FrameId is int id ? catalog.FrameById[id].Name : null) ?? "Select a Skell")
+                            </button>
+                        </div>
+                    }
+                    <a class="button jump-to-stats" href="#build-stats"><UiIcon Kind="IconKind.Vitals" /> Stats</a>
+                </section>
+
+                <nav class="editor-tabs" aria-label="@(skell ? "Skell menus" : "Character menus")">
+                    @foreach (var (view, title) in skell ? SkellViews : GroundViews)
+                    {
+                        <button type="button" class="editor-tab" aria-current="@(SelectedView == view ? "page" : null)"
+                                disabled="@(skell && !hasFrame && view != EditorView.Equipment)"
+                                @onclick="() => SelectView(view)">@title</button>
+                    }
+                </nav>
+
+                <div class="editor-layout @(loadout ? "loadout-layout" : null) @(SelectedView == EditorView.Skills ? "skills-layout" : null) @(skell && hasFrame ? "skell-layout" : null)">
+                    @if (loadout)
+                    {
+                        @GearList("Equipment slots", BuildPlanner.GroundSlots)
+                        @GearInspector(SelectedSlot)
+                    }
+                    else if (arts)
+                    {
+                        <div class="editor-column">
+                            @GroundArtList()
+                        </div>
+                    }
+                    else if (skell && build.FrameId is int frameId)
+                    {
+                        @if (SelectedView == EditorView.Equipment)
+                        {
+                            @SkellWeapons()
+                        }
+                        else if (SelectedView == EditorView.Armor)
+                        {
+                            @GearList("Armor slots", BuildPlanner.SkellArmorSlots)
+                        }
+                        else
+                        {
+                            @FrameSettings(catalog.FrameById[frameId])
+                        }
+                    }
+                    else if (skell)
+                    {
+                        <section class="panel skell-empty">
+                            <div>
+                                <h2>Select a Skell frame</h2>
+                                <p>Choose a frame to load its factory equipment and start editing.</p>
+                                <button type="button" class="button primary" @onclick="PickFrame">Browse frames</button>
+                            </div>
+                            <img src="menu-art/skell-mark.png" width="152" height="152" alt="" />
+                        </section>
+                    }
+                    else if (SelectedView == EditorView.Skills)
+                    {
+                        @SkillList()
+                        <div class="skill-sidebar">
+                            @SkillSlotStrip()
+                            <div class="status-column">
+                                @SkillInspector()
+                                @BuildStats(skell)
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <SoulVoicePanel Catalog="catalog" Build="build" Changed="SaveAsync" />
+                    }
+
+                    @if (SelectedView != EditorView.Skills)
+                    {
+                        <div class="status-column">
+                            @if (arts)
+                            {
+                                @ArtInspector()
+                            }
+                            else if (skell && hasFrame)
+                            {
+                                @if (SelectedView == EditorView.Frame)
+                                {
+                                    @FrameAugmentInspector()
+                                }
+                                else
+                                {
+                                    @GearInspector(SelectedSlot)
+                                }
+                            }
+                            @BuildStats(skell)
+                        </div>
+                    }
+                </div>
+            }
+            else if (active == Page.Combat)
+            {
+                <CombatPanel Catalog="catalog" Build="build" Changed="SaveAsync" />
+            }
+            else
+            {
+                <section class="panel data-panel">
+                    <h2>Catalog</h2>
+                    <p>Definitive Edition data with stock English names. Catalog entries include internal variants with the same name. Compare the level, attribute, power, traits, and ID to identify your item.</p>
+                    <dl class="catalog-totals">
+                        <div><dt>Classes</dt><dd>@catalog.Classes.Length</dd></div>
+                        <div><dt>Equipment records</dt><dd>@catalog.Equipment.Length.ToString("N0")</dd></div>
+                        <div><dt>Ground and Skell Arts</dt><dd>@catalog.Arts.Length</dd></div>
+                        <div><dt>Skills</dt><dd>@catalog.Skills.Length</dd></div>
+                        <div><dt>Selectable augment variants</dt><dd>@catalog.Augments.Count(a => a.Slot != AugmentSlot.Unknown).ToString("N0")</dd></div>
+                        <div><dt>Skell frames</dt><dd>@catalog.Frames.Length</dd></div>
+                        <div><dt>Enemy records</dt><dd>@catalog.Enemies.Length.ToString("N0")</dd></div>
+                    </dl>
+                    <h2>Combat estimates</h2>
+                    <p>Ground estimates use formulas traced in the 2.0.0 executable. The timeline assumes scheduled hits land for Overdrive and lets you choose when enemy debuffs land. Unsupported effects appear with the affected result.</p>
+                    <h2>Sources</h2>
+                    <p>Definitive Edition 2.0.0 executable, English tables, and appendage resource files from the cartridge.</p>
+                </section>
+            }
+        </main>
+        <footer class="screen-footer">
+            <span>Definitive Edition <b>2.0.0</b></span>
+            <span class="menu-keys"><kbd>↑</kbd> <kbd>↓</kbd> Move selection</span>
+            <span class="save-status @(library.StorageError ? "negative" : null)" role="status">
+                <span class="storage-dot" aria-hidden="true"></span>
+                @(library.StorageError ? "Browser save unavailable" : "Saved in this browser")
+            </span>
+        </footer>
+    </div>
+
+    @if (picker is not null)
+    {
+        <Picker @key="picker" Title="@picker.Title" Group="@picker.Group" SearchLabel="@picker.Search"
+                Selected="@picker.Selected" ConfirmText="@picker.ConfirmText" CategoryLabel="@picker.CategoryLabel"
+                Options="@picker.Options" Choose="PickedAsync" Dismiss="DismissPicker" />
+    }
+    @if (showBuildLibrary)
+    {
+        <BuildDialog Entries="library.Entries.Select(entry => (entry.Id, entry.Document))"
+                     ActiveId="@library.Current.Id" DeletedName="@library.Deleted?.Document.Name"
+                     Catalog="catalog" Create="CreateBuildAsync" Import="AddBuildAsync"
+                     ImportFile="ImportBuildFileAsync" Duplicate="DuplicateBuildAsync" Delete="DeleteBuildAsync" Backup="DownloadBackupAsync"
+                     Undo="RestoreBuildAsync" Dismiss="() => showBuildLibrary = false" />
+    }
+}
+
+@code {
+    private enum Page { Ground, Skell, Combat, Data }
+    private enum EditorView { Equipment, Arts, Skills, SoulVoices, Armor, Frame }
+    private sealed record Section(Page View, string Title, IconKind Icon);
+    private sealed record OpenPicker(string Title, string Group, string Search, Picker.Option[] Options,
+        Action<string> Apply, string? Selected = null, string? ConfirmText = null, string? CategoryLabel = null);
+
+    private static readonly Section[] Sections =
+    [
+        new(Page.Ground, "Ground gear", IconKind.Pilot), new(Page.Skell, "Skell gear", IconKind.Skell),
+        new(Page.Combat, "Combat lab", IconKind.Target), new(Page.Data, "Data & rules", IconKind.Records),
+    ];
+    private static readonly (EditorView View, string Title)[] GroundViews =
+    [
+        (EditorView.Equipment, "Equipment"), (EditorView.Arts, "Arts"),
+        (EditorView.Skills, "Skills"), (EditorView.SoulVoices, "Soul Voices"),
+    ];
+    private static readonly (EditorView View, string Title)[] SkellViews =
+    [
+        (EditorView.Equipment, "Weapons"), (EditorView.Armor, "Armor"), (EditorView.Frame, "Frame augments"),
+    ];
+    private static readonly GearSlot[] SkellWeaponRows =
+    [
+        GearSlot.SidearmLeft, GearSlot.SidearmRight, GearSlot.BackLeft, GearSlot.BackRight,
+        GearSlot.ShoulderLeft, GearSlot.ShoulderRight, GearSlot.ArmLeft, GearSlot.ArmRight,
+        GearSlot.SpareLeft, GearSlot.SpareRight,
+    ];
+
+    private Catalog? catalog;
+    private BuildPlanner? planner;
+    private StatCalculator? stats;
+    private BrowserBuildLibrary? library;
+    private BuildDocument build => library!.Current.Document;
+    private Page active;
+    private EditorView groundView;
+    private EditorView skellView;
+    private GearSlot groundSlot = GearSlot.Melee;
+    private GearSlot skellWeaponSlot = GearSlot.SidearmLeft;
+    private GearSlot skellArmorSlot = GearSlot.SkellHead;
+    private int frameAugmentIndex;
+    private string? inspectedArt;
+    private ElementReference groundArtPalette;
+    private int? artSlotToFocus;
+    private int? inspectedSkill;
+    private string skillSearch = "";
+    private bool compareSkillRanks;
+    private string? error;
+    private OpenPicker? picker;
+    private bool showBuildLibrary;
+    private int SkillSlots => catalog!.ClassById[build.ClassId].SkillSlots;
+    private int EquippedArtCount => build.Arts.Count(choice => choice is not null);
+    private int? InspectedSkillId => inspectedSkill ?? (string.IsNullOrWhiteSpace(skillSearch)
+        ? build.Skills.FirstOrDefault()?.Id ?? catalog!.Skills.FirstOrDefault()?.Id : null);
+    private EditorView SelectedView => active == Page.Skell
+        ? build.FrameId is null ? EditorView.Equipment : skellView
+        : groundView;
+    private GearSlot SelectedSlot => active == Page.Skell
+        ? SelectedView == EditorView.Armor ? skellArmorSlot : skellWeaponSlot
+        : groundSlot;
+    private int SelectedFrameAugment => Math.Min(frameAugmentIndex, build.FrameAugments.Length - 1);
+    private bool FixedSkellGear => active == Page.Skell && build.FrameId is int id && catalog!.FrameById[id].Ares;
+    private string ActiveTitle => active switch
+    {
+        Page.Ground when groundView != EditorView.Equipment => GroundViews.Single(tab => tab.View == groundView).Title,
+        Page.Skell when build.FrameId is not null => SkellViews.Single(tab => tab.View == SelectedView).Title,
+        _ => Sections.Single(navEntry => navEntry.View == active).Title,
+    };
+
+    private void SelectView(EditorView view)
+    {
+        if (active == Page.Skell) skellView = view;
+        else groundView = view;
+    }
+
+    private void SelectGear(GearSlot slot)
+    {
+        if (active == Page.Ground) groundSlot = slot;
+        else if (SelectedView == EditorView.Armor) skellArmorSlot = slot;
+        else skellWeaponSlot = slot;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            catalog = await Catalog.LoadAsync();
+            planner = new BuildPlanner(catalog);
+            stats = new StatCalculator(catalog);
+            var savedBuilds = new BrowserBuildLibrary(JS, planner);
+            await savedBuilds.LoadAsync(CreateStarter);
+            library = savedBuilds;
+            if (library.HasUnreadableBuilds)
+            {
+                error = "Some saved builds could not be opened.";
+            }
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.Text.Json.JsonException or JSException)
+        {
+            error = "The simulator could not be loaded. " + exception.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (artSlotToFocus is int slot)
+        {
+            artSlotToFocus = null;
+            if (active == Page.Ground && SelectedView == EditorView.Arts)
+            {
+                await JS.InvokeVoidAsync("xcx.focusArtSlot", groundArtPalette, slot);
+            }
+        }
+    }
+
+    private BuildDocument CreateStarter()
+    {
+        var starter = new BuildDocument();
+        planner!.Equip(starter, GearSlot.Melee, "gw:11");
+        planner.Equip(starter, GearSlot.Ranged, "gw:1");
+        foreach (var (slot, id) in BuildPlanner.GroundSlots.Skip(2).Select((slot, index) => (slot, 5 + index)))
+        {
+            planner.Equip(starter, slot, $"ga:{id}");
+        }
+        var starterArts = catalog!.Arts.Where(art => planner.CanUseArt(starter, art) &&
+            art.Name is "Flame Grenade" or "Assault Hammer" or "Repair" or "Slit Edge").ToArray();
+        for (int i = 0; i < starterArts.Length; i++)
+        {
+            starter.Arts[i] = new ArtChoice(starterArts[i].Id, 5);
+        }
+        return starter;
+    }
+
+    private Task SaveAsync() => library!.SaveAsync();
+
+    private async Task SetLevel(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out int level))
+        {
+            build.Level = Math.Clamp(level, 1, 99);
+            await SaveAsync();
+        }
+    }
+
+    private Task SetName(ChangeEventArgs args) => library!.RenameAsync(args.Value?.ToString());
+
+    private async Task SetClass(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out int id) && catalog!.ClassById.ContainsKey(id))
+        {
+            build.ClassId = id;
+            await SaveAsync();
+        }
+    }
+
+    private Task CreateBuildAsync(string name)
+    {
+        var starter = CreateStarter();
+        starter.Name = name;
+        return AddBuildAsync(starter);
+    }
+
+    private Task AddBuildAsync(BuildDocument document)
+    {
+        ResetBuildSelection();
+        return library!.AddAsync(document);
+    }
+
+    private Task SwitchBuildAsync(string id)
+    {
+        ResetBuildSelection();
+        return library!.SelectAsync(id);
+    }
+
+    private async Task ImportBuildFileAsync(string json)
+    {
+        await library!.ImportFileAsync(json);
+        ResetBuildSelection();
+    }
+
+    private async Task DuplicateBuildAsync(string id)
+    {
+        await library!.DuplicateAsync(id);
+        ResetBuildSelection();
+    }
+
+    private async Task DeleteBuildAsync(string id)
+    {
+        var previous = library!.Current;
+        await library.DeleteAsync(id, CreateStarter);
+        if (!ReferenceEquals(previous, library.Current)) ResetBuildSelection();
+    }
+
+    private async Task UndoDeleteBuildAsync()
+    {
+        try
+        {
+            await RestoreBuildAsync();
+        }
+        catch (JSException)
+        {
+            error = "Could not restore the deleted build in this browser.";
+        }
+    }
+
+    private async Task RestoreBuildAsync()
+    {
+        await library!.UndoDeleteAsync();
+        ResetBuildSelection();
+    }
+
+    private Task DownloadBackupAsync() =>
+        JS.InvokeVoidAsync("xcx.downloadBuild", "xcx-builds", library!.ExportBackup(), ".xcx-library.json").AsTask();
+
+    private void ResetBuildSelection()
+    {
+        picker = null;
+        inspectedArt = null;
+        artSlotToFocus = null;
+        inspectedSkill = null;
+        compareSkillRanks = false;
+    }
+
+    private void PickGear(GearSlot slot)
+    {
+        var options = catalog!.Equipment.Where(gear => planner!.CanEquip(build, slot, gear))
+            .OrderByDescending(gear => gear.Level).ThenBy(gear => gear.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(gear => GearOption(gear, slot)).ToArray();
+        picker = new OpenPicker($"Select {Labels.Slot(slot).ToLowerInvariant()}", "Equipment", "items or traits", options, id =>
+        {
+            planner!.Equip(build, slot, id);
+            SelectGear(slot);
+        }, build.Gear.GetValueOrDefault(slot)?.Id, "Equip",
+            slot is GearSlot.Melee or GearSlot.Ranged ? "Weapon type" : BuildPlanner.Mounts.Contains(slot) ? "Attack type" : null);
+    }
+
+    private Picker.Option GearOption(GearDefinition gear, GearSlot slot)
+    {
+        string? category = catalog!.WeaponTypes.GetValueOrDefault(gear.WeaponType);
+        if (gear.IsWeapon && !gear.IsGround)
+        {
+            category = gear.AttackType switch { 1 => "Ranged", 2 => "Melee", _ => "Utility" };
+        }
+        string? attribute = gear.IsWeapon ? Labels.AttributeName(gear.Attribute) : null;
+        var facts = new List<Picker.Fact> { new("Required level", gear.Level.ToString()), new("Item ID", gear.Id) };
+        if (category is not null)
+        {
+            facts.Add(new(gear.IsGround ? "Weapon type" : "Attack type", category));
+        }
+        if (gear.IsWeapon)
+        {
+            facts.Add(new("Attribute", attribute!));
+            facts.Add(new("Weapon power", gear.Damage.ToString("N0")));
+            facts.Add(new("Stability", $"±{gear.Stability}%"));
+            if (gear.Accuracy != 0)
+            {
+                facts.Add(new("Accuracy bonus", gear.Accuracy.ToString("+0;-0")));
+            }
+            if (gear.Recast > 0)
+            {
+                facts.Add(new(gear.IsGround ? "Auto-attack interval" : "Cooldown",
+                    $"{gear.Recast / CombatCalculator.FramesPerSecond:0.##} s"));
+            }
+            if (gear.Occupies.Any(mount => mount != slot))
+            {
+                facts.Add(new("Occupies", string.Join(", ", gear.Occupies.Append(slot).Distinct().Select(Labels.Slot))));
+            }
+        }
+        else
+        {
+            facts.Add(new("Defense", gear.Defense.ToString("N0")));
+            if (gear.StatHp != 0)
+            {
+                facts.Add(new(gear.IsGround ? "HP" : "Appendage HP", gear.StatHp.ToString("N0")));
+            }
+            foreach (var (resistance, i) in (gear.Resistances ?? []).Select((value, index) => (value, index)))
+            {
+                if (resistance != 0)
+                {
+                    facts.Add(new($"{(Stat)((int)Stat.Physical + i)} resistance", resistance.ToString("+0;-0")));
+                }
+            }
+        }
+        facts.Add(new("Base augment sockets", gear.Sockets.ToString()));
+        facts.Add(new("Trait upgrades", gear.UpgradeBudget.ToString()));
+        var traits = gear.Traits.Where(id => id != 0)
+            .Select(id => catalog.AugmentById.GetValueOrDefault(BuildPlanner.TraitKey(gear, id)))
+            .OfType<AugmentDefinition>().ToArray();
+        var effects = traits.Select(trait => $"{trait.Name} · {Describe(trait.EffectId)}").ToList();
+        string? coverage = traits.Any(trait => !catalog.EffectById.TryGetValue(trait.EffectId, out var effect) ||
+            StatCalculator.Coverage(effect) == EffectCoverage.Unmodeled)
+            ? "Some listed traits are excluded from the simulator's calculations."
+            : null;
+        if (gear.ArtId != 0 && catalog.ArtById.TryGetValue($"sa:{gear.ArtId}", out var art))
+        {
+            facts.Add(new("Art", art.Name));
+            effects.AddRange(Labels.ArtInspection(catalog, art, 1, gear).Effects);
+        }
+        string detail = gear.IsWeapon
+            ? $"{category ?? Labels.Slot(slot)} · {attribute} · {gear.Damage:N0} power · {gear.Id}"
+            : $"{gear.Defense} defense · {gear.Sockets} sockets · {gear.Id}";
+        return new Picker.Option(gear.Id, gear.Name, detail, $"Lv. {gear.Level}", BuildIcons.Gear(slot, gear.WeaponType),
+            category, attribute, gear.Level, string.Join(" ", effects.Concat(facts.Select(fact => $"{fact.Name} {fact.Value}"))),
+            new Picker.Inspection(facts, effects, coverage), GameKey: $"gear:{slot}");
+    }
+
+    private void PickFrame() => picker = new OpenPicker("Select a Skell frame", "Skell hangar", "frames",
+        catalog!.Frames.Select(frame => new Picker.Option(frame.Id.ToString(), frame.Name,
+            $"{FrameWeight(frame.Weight)} armor · {frame.Fuel:N0} fuel", $"Lv. {frame.Level}", IconKind.Skell,
+            Preview: new Picker.Inspection(
+                [new("Frame level", frame.Level.ToString()), new("Armor class", FrameWeight(frame.Weight)),
+                 new("Fuel", frame.Fuel.ToString("N0")), new("Augment sockets", frame.Sockets.ToString())],
+                frame.Ares ? ["Fixed factory equipment"] : []))).ToArray(),
+        id => planner!.FitFrame(build, int.Parse(id)), build.FrameId?.ToString(), "Select frame");
+
+    private void PickArt(int? slot = null)
+    {
+        var matching = AvailableGroundArts().Where(art => !HasGroundArt(art.Id))
+            .OrderBy(art => art.Name, StringComparer.OrdinalIgnoreCase);
+        picker = new OpenPicker("Add an Art", "Ground gear", "Arts or effects",
+            matching.Select(art =>
+            {
+                string weapon = catalog!.WeaponTypes[art.WeaponType];
+                var preview = Labels.ArtInspection(catalog, art, 5);
+                return new Picker.Option(art.Id, art.Name, weapon, Labels.Category(art.Category), BuildIcons.Art(art),
+                    Category: weapon, SearchTerms: string.Join(" ", preview.Effects), Preview: preview, GameKey: $"art:{art.Id}");
+            }).ToArray(), id => TryAddArt(catalog!.ArtById[id], slot),
+            ConfirmText: "Add Art", CategoryLabel: "Weapon type");
+    }
+
+    private void PickAugment(GearSlot? slot, int index)
+    {
+        var sockets = Sockets(slot);
+        var group = slot is GearSlot gearSlot ? planner!.GetGear(build, gearSlot)!.AugmentSlot : AugmentSlot.Frame;
+        picker = new OpenPicker(slot is null ? $"Frame augment {index + 1}" : $"Augment socket {index + 1}",
+            slot is null ? "Skell frame" : Labels.Slot(slot.Value),
+            "augments or effects", catalog!.Augments.Where(augment => augment.Slot == group)
+                .OrderBy(augment => augment.Name, StringComparer.OrdinalIgnoreCase).Select(AugmentOption).ToArray(),
+            id => sockets[index] = id, sockets[index], slot is null ? "Equip augment" : "Socket augment", "Effect type");
+    }
+
+    private void PickTrait(GearSlot slot, GearDefinition gear, int index)
+    {
+        var selected = build.Gear[slot];
+        var traits = (selected.Traits ?? gear.Traits).ToArray();
+        picker = new OpenPicker($"Battle trait {index + 1}", gear.Name, "traits or effects",
+            catalog!.Augments.Where(augment => augment.Slot == gear.AugmentSlot)
+                .OrderBy(augment => augment.Name, StringComparer.OrdinalIgnoreCase).Select(AugmentOption)
+                .Prepend(new Picker.Option("", "Empty trait")).ToArray(),
+            id =>
+            {
+                traits[index] = id.Length == 0 ? 0 : int.Parse(id.AsSpan(2));
+                build.Gear[slot] = selected with { Traits = traits };
+            }, traits[index] == 0 ? "" : BuildPlanner.TraitKey(gear, traits[index]), "Set trait", "Effect type");
+    }
+
+    private Picker.Option AugmentOption(AugmentDefinition augment)
+    {
+        var effect = catalog!.EffectById.GetValueOrDefault(augment.EffectId);
+        string category = effect?.Group switch
+        {
+            4 when effect.Type is >= 6 and <= 18 => "Weapon performance",
+            4 => "Stats",
+            5 => "Attacking",
+            7 => "Taking damage",
+            11 => "Overdrive activation",
+            _ => "Other effects",
+        };
+        string description = Describe(augment.EffectId);
+        return new Picker.Option(augment.Id, augment.Name, description, Icon: IconKind.Socket, Category: category,
+            Preview: new Picker.Inspection([], [description], Coverage(augment.EffectId)));
+    }
+
+    private string?[] Sockets(GearSlot? slot) => slot is GearSlot value ? build.Gear[value].Augments : build.FrameAugments;
+
+    private async Task ClearSocket(GearSlot? slot, int index)
+    {
+        Sockets(slot)[index] = null;
+        await SaveAsync();
+    }
+
+    private async Task AddSocket(GearSlot slot)
+    {
+        var item = build.Gear[slot];
+        build.Gear[slot] = item with { Augments = [..item.Augments, null] };
+        await SaveAsync();
+    }
+
+    private async Task RemoveGear(GearSlot slot)
+    {
+        if (!FixedSkellGear && build.Gear.Remove(slot))
+        {
+            await SaveAsync();
+        }
+    }
+
+    private async Task SetArtRank(ArtChoice selection, int value)
+    {
+        int index = Array.IndexOf(build.Arts, selection);
+        if (index >= 0)
+        {
+            build.Arts[index] = selection with { Rank = value };
+            await SaveAsync();
+        }
+    }
+
+    private async Task SetSkillRank(SkillChoice selection, int value)
+    {
+        build.Skills[build.Skills.IndexOf(selection)] = selection with { Rank = value };
+        await SaveAsync();
+    }
+
+    private async Task RemoveArt(ArtChoice selection)
+    {
+        int index = Array.IndexOf(build.Arts, selection);
+        if (index >= 0)
+        {
+            build.Arts[index] = null;
+            await SaveAsync();
+        }
+    }
+
+    private async Task RemoveSkill(SkillChoice selection)
+    {
+        if (build.Skills.Remove(selection))
+        {
+            await SaveAsync();
+        }
+    }
+
+    private async Task ToggleSkill(int id)
+    {
+        inspectedSkill = id;
+        if (build.Skills.FirstOrDefault(choice => choice.Id == id) is { } choice)
+        {
+            await RemoveSkill(choice);
+        }
+        else if (build.Skills.Count < SkillSlots)
+        {
+            build.Skills.Add(new SkillChoice(id, 5));
+            await SaveAsync();
+        }
+    }
+
+    private void SearchSkills(ChangeEventArgs args)
+    {
+        skillSearch = args.Value?.ToString() ?? "";
+        inspectedSkill = string.IsNullOrWhiteSpace(skillSearch) ? null : MatchingSkills().FirstOrDefault()?.Id;
+    }
+
+    private IEnumerable<SkillDefinition> MatchingSkills()
+    {
+        var words = skillSearch.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return catalog!.Skills.Where(skill => words.All(word =>
+            skill.Name.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+            catalog.ClassById.GetValueOrDefault(skill.ClassId)?.Name.Contains(word, StringComparison.OrdinalIgnoreCase) == true ||
+            skill.Effects.Any(effect => Describe(effect).Contains(word, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private async Task MoveGroundArt(ArtPaletteMoveEventArgs move)
+    {
+        if ((uint)move.From >= build.Arts.Length || (uint)move.To >= build.Arts.Length || move.From == move.To ||
+            build.Arts[move.From] is not { } art || art.Id != move.ArtId)
+        {
+            return;
+        }
+
+        build.Arts[move.From] = build.Arts[move.To];
+        build.Arts[move.To] = art;
+        inspectedArt = art.Id;
+        artSlotToFocus = move.To;
+        await SaveAsync();
+    }
+
+    private async Task PickedAsync(string id)
+    {
+        var selected = picker;
+        picker = null;
+        selected?.Apply(id);
+        await SaveAsync();
+    }
+
+    private void DismissPicker() => picker = null;
+
+    private string Describe(int effectId) => Labels.Effect(catalog!.EffectById.GetValueOrDefault(effectId));
+    private string Coverage(int effectId) => Labels.CoverageLabel(catalog!.EffectById.GetValueOrDefault(effectId));
+
+    private static string FrameWeight(int weight) => weight switch { 1 => "Light", 2 => "Medium", 3 => "Heavy", _ => "Special" };
+
+    private IEnumerable<ArtDefinition> AvailableGroundArts() =>
+        catalog!.Arts.Where(art => planner!.CanUseArt(build, art));
+
+    private bool HasGroundArt(string id) => build.Arts.Any(choice => choice?.Id == id);
+
+    private ArtDefinition? FocusedGroundArt()
+    {
+        if (inspectedArt is not null && catalog!.ArtById.TryGetValue(inspectedArt, out var art) &&
+            (planner!.CanUseArt(build, art) || HasGroundArt(art.Id)))
+        {
+            return art;
+        }
+
+        return build.Arts.FirstOrDefault(choice => choice is not null) is { } first
+            ? catalog!.ArtById[first.Id] : AvailableGroundArts().FirstOrDefault();
+    }
+
+    private bool TryAddArt(ArtDefinition art, int? slot = null)
+    {
+        int index = slot ?? Array.IndexOf(build.Arts, null);
+        if ((uint)index >= build.Arts.Length || build.Arts[index] is not null ||
+            !planner!.CanUseArt(build, art) || HasGroundArt(art.Id))
+        {
+            return false;
+        }
+
+        build.Arts[index] = new ArtChoice(art.Id, 5);
+        inspectedArt = art.Id;
+        return true;
+    }
+
+    private async Task ToggleArt(ArtDefinition art)
+    {
+        inspectedArt = art.Id;
+        if (build.Arts.FirstOrDefault(choice => choice?.Id == art.Id) is { } choice)
+        {
+            await RemoveArt(choice);
+        }
+        else if (TryAddArt(art))
+        {
+            await SaveAsync();
+        }
+    }
+
+    private RenderFragment GroundArtList() => @<section class="panel art-menu">
+        @{
+            var focused = FocusedGroundArt();
+            var available = AvailableGroundArts().OrderBy(art => art.Name, StringComparer.OrdinalIgnoreCase);
+        }
+        <header class="panel-heading">
+            <h2>Art palette <span class="panel-count">@EquippedArtCount / @build.Arts.Length</span></h2>
+            <button type="button" class="button" @onclick="() => PickArt()" disabled="@(EquippedArtCount == build.Arts.Length)">Browse Arts</button>
+        </header>
+        <div @ref="groundArtPalette" class="palette-slots" data-ground-palette data-menu-list @onartpalettemove="MoveGroundArt">
+            @for (int i = 0; i < build.Arts.Length; i++)
+            {
+                @if (i == 4)
+                {
+                    <button type="button" class="palette-core" aria-label="Open Overdrive settings in Combat lab"
+                            title="Open Combat lab" @onclick="() => active = Page.Combat">
+                        <span>OD</span>
+                    </button>
+                }
+                int slot = i;
+                var choice = build.Arts[slot];
+                var art = choice is null ? null : catalog!.ArtById[choice.Id];
+                <div @key="slot" class="equipped-slot" data-art-slot="@slot">
+                    @if (art is null || choice is null)
+                    {
+                        <button type="button" class="palette-slot" @onclick="() => PickArt(slot)"
+                                aria-label="Choose an Art for slot @(slot + 1)" data-menu-item>
+                            <ArtBadge />
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="palette-slot @(focused?.Id == art.Id ? "active" : null)"
+                                aria-label="Inspect @art.Name" aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+                                title="Drag to move, or use Shift and the arrow keys" data-palette-art="@art.Id"
+                                @onpointerenter="() => inspectedArt = art.Id" @onfocus="() => inspectedArt = art.Id"
+                                @onclick="() => inspectedArt = art.Id" data-menu-item>
+                            <ArtBadge Art="art" />
+                            <small>Lv. @choice.Rank</small>
+                        </button>
+                        @RemoveSlotButton(art.Name, () => RemoveArt(choice))
+                    }
+                </div>
+            }
+        </div>
+        @foreach (var group in available.GroupBy(art => art.WeaponType))
+        {
+            <section class="art-bank" aria-label="@catalog!.WeaponTypes[group.Key]">
+                <h3>@catalog.WeaponTypes[group.Key] Arts</h3>
+                <div class="art-grid" data-menu-list>
+                    @foreach (var art in group)
+                    {
+                        bool equipped = HasGroundArt(art.Id);
+                        <button @key="art.Id" type="button" class="art-tile" aria-pressed="@(equipped ? "true" : "false")"
+                                aria-disabled="@(!equipped && EquippedArtCount == build.Arts.Length ? "true" : null)"
+                                @onpointerenter="() => inspectedArt = art.Id" @onfocus="() => inspectedArt = art.Id"
+                                @onclick="() => ToggleArt(art)" data-menu-item>
+                            <span class="art-tile-icon">
+                                <ArtBadge Art="art" />
+                                @if (equipped) { <span class="equipped-mark" aria-hidden="true">✓</span> }
+                            </span>
+                            <span>@art.Name</span>
+                        </button>
+                    }
+                </div>
+            </section>
+        }
+        @if (!available.Any() && EquippedArtCount == 0)
+        {
+            <p class="empty">Equip a weapon to see its Arts.</p>
+        }
+    </section>;
+
+    private RenderFragment SkellWeapons() => @<section class="panel skell-equipment-panel">
+        @{
+            var artsByMount = planner!.SkellArts(build).ToDictionary(row => row.Mount, row => row.Art);
+            var selected = SelectedSlot;
+        }
+        <header class="panel-heading"><h2>Weapon mounts</h2></header>
+        <div class="skell-equipment-content">
+            <div class="gear-list skell-mount-grid" data-menu-list>
+                @foreach (var mount in SkellWeaponRows)
+                {
+                    @GearRow(mount, artsByMount.GetValueOrDefault(mount))
+                }
+            </div>
+            <section class="skell-palette" aria-label="Skell Art palette">
+                <header class="panel-heading"><h3>Art palette</h3></header>
+                <div class="palette-slots" data-menu-list>
+                    @for (int i = 0; i < BuildPlanner.SkellPaletteMounts.Count; i++)
+                    {
+                        @if (i == 4) { <span class="skell-palette-gap" aria-hidden="true"></span> }
+                        var mount = BuildPlanner.SkellPaletteMounts[i];
+                        if (artsByMount.TryGetValue(mount, out var art))
+                        {
+                            <button @key="mount" class="palette-slot @(selected == mount ? "active" : null)" type="button" data-menu-item
+                                    aria-label="@($"{art.Name}, {Labels.Slot(mount)}")" title="@art.Name"
+                                    aria-pressed="@(selected == mount ? "true" : "false")"
+                                    @onclick="() => SelectGear(mount)" @onfocus="() => SelectGear(mount)">
+                                <ArtBadge Art="art" />
+                            </button>
+                        }
+                        else
+                        {
+                            <span @key="mount" class="palette-slot @(selected == mount ? "active" : null)" role="img"
+                                  aria-label="Empty Art slot, @Labels.Slot(mount)" title="@Labels.Slot(mount)"><ArtBadge /></span>
+                        }
+                    }
+                </div>
+            </section>
+        </div>
+    </section>;
+
+    private RenderFragment ArtInspector() => @<section class="panel inspection-panel art-inspector" aria-label="Art details">
+        @{
+            var art = FocusedGroundArt();
+            var choice = build.Arts.FirstOrDefault(choice => choice is not null && choice.Id == art?.Id);
+            int rank = choice?.Rank ?? 5;
+        }
+        @if (art is not null)
+        {
+            <header class="inspection-heading">
+                <ArtBadge Art="art" />
+                <div><small>@Labels.Category(art.Category) Art</small><h2>@art.Name</h2></div>
+            </header>
+            <div @key="art.Id" class="inspection-content" tabindex="0" role="region" aria-label="Art effects">
+                <InspectionDetails Details="@Labels.ArtInspection(catalog!, art, rank)" />
+                @if (choice is not null && !planner!.CanUseArt(build, art))
+                {
+                    <p class="negative coverage-note">Requires a matching weapon.</p>
+                }
+            </div>
+            @if (choice is not null)
+            {
+                <footer class="inspection-actions">
+                    @RankControl(choice.Rank, art.Name, value => SetArtRank(choice, value))
+                </footer>
+            }
+            else if (EquippedArtCount == build.Arts.Length)
+            {
+                <footer class="inspection-actions"><small>Palette full</small></footer>
+            }
+        }
+        else
+        {
+            <header class="panel-heading"><h2>Art details</h2></header>
+            <p class="empty">No Art selected.</p>
+        }
+    </section>;
+
+    private RenderFragment BuildStats(bool skell) => @<StatPanel Build="build" Sheet="@stats!.Calculate(build, skell)" Skell="skell"
+        Melee="@stats.Weapon(build, GearSlot.Melee)" Ranged="@stats.Weapon(build, GearSlot.Ranged)" />;
+
+    private RenderFragment SkillSlotStrip() => @<section class="skill-loadout" aria-labelledby="skill-slots-title">
+        <header class="skill-rail">
+            <h2 id="skill-slots-title">Skill slots</h2>
+            <span class="panel-count" aria-live="polite">@Math.Min(build.Skills.Count, SkillSlots) / @SkillSlots equipped</span>
+        </header>
+        <div class="skill-slot-strip" data-menu-list>
+            @for (int index = 0; index < 5; index++)
+            {
+                bool inactive = index >= SkillSlots;
+                if (index < build.Skills.Count)
+                {
+                    @EquippedSkillTile(build.Skills[index], inactive)
+                }
+                else
+                {
+                    <span class="skill-slot-empty @(inactive ? "unavailable" : null)">
+                        @if (inactive)
+                        {
+                            <img src="menu-art/skill-slot-unavailable.png" width="40" height="40" alt="Unavailable skill slot @(index + 1)" />
+                        }
+                        else
+                        {
+                            <img src="menu-art/skill-slot-empty.png" width="48" height="50" alt="Empty skill slot @(index + 1)" />
+                        }
+                    </span>
+                }
+            }
+        </div>
+    </section>;
+
+    private RenderFragment EquippedSkillTile(SkillChoice choice, bool inactive) => @<div @key="choice.Id" class="equipped-slot"
+        @onpointerenter="() => inspectedSkill = choice.Id" @onfocusin="() => inspectedSkill = choice.Id">
+        @{ string name = catalog!.SkillById[choice.Id].Name; }
+        <button type="button" class="skill-tile skill-slot @(inactive ? "inactive" : null)" data-menu-item
+                aria-label="@($"Inspect {name}, rank {choice.Rank}{(inactive ? ", inactive" : "")}")"
+                @onclick="() => inspectedSkill = choice.Id">
+            @SkillGlyph(choice.Id, inactive ? "−" : null)
+            @SkillRankMeter(choice.Rank)
+        </button>
+        @RemoveSlotButton(name, () => RemoveSkill(choice))
+    </div>;
+
+    private RenderFragment RemoveSlotButton(string name, Func<Task> remove) => @<button type="button" class="slot-remove"
+        aria-label="Remove @name" title="Remove @name" @onclick="remove"><span aria-hidden="true">×</span></button>;
+
+    private RenderFragment SkillList() => @<section class="skill-browser" aria-labelledby="skill-list-title">
+        <header class="skill-rail skill-list-toolbar">
+            <h2 id="skill-list-title">Skill list</h2>
+            <input type="search" placeholder="Search name, class, or effect" aria-label="Search skills, classes, or effects"
+                   value="@skillSearch" @oninput="SearchSkills" />
+        </header>
+        @{ var groups = MatchingSkills().GroupBy(skill => skill.ClassId).OrderBy(group => group.Key).ToArray(); }
+        <div class="skill-groups" data-menu-list>
+            @foreach (var group in groups)
+            {
+                string className = catalog!.ClassById.GetValueOrDefault(group.Key)?.Name ?? "Other skills";
+                <section @key="group.Key" class="skill-group" aria-label="@className">
+                    <h3 class="skill-group-heading">
+                        <UiIcon Kind="IconKind.Pilot" GameKey="@($"class:{group.Key}")" />
+                        <span>@className</span>
+                    </h3>
+                    <div class="skill-tiles">
+                        @foreach (var skill in group.OrderBy(skill => skill.Id))
+                        {
+                            int index = build.Skills.FindIndex(choice => choice.Id == skill.Id);
+                            var choice = index < 0 ? null : build.Skills[index];
+                            bool inactive = index >= SkillSlots;
+                            <button @key="skill.Id" type="button" class="skill-tile skill-toggle @(inactive ? "inactive" : null)"
+                                    data-menu-item aria-label="@skill.Name" aria-pressed="@((choice is not null).ToString().ToLowerInvariant())"
+                                    aria-disabled="@(choice is null && build.Skills.Count >= SkillSlots ? "true" : null)"
+                                    @onpointerenter="() => inspectedSkill = skill.Id" @onfocus="() => inspectedSkill = skill.Id"
+                                    @onclick="() => ToggleSkill(skill.Id)">
+                                @SkillGlyph(skill.Id, choice is null ? null : inactive ? "−" : "✓")
+                                @SkillRankMeter(choice?.Rank ?? 0)
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
+            @if (groups.Length == 0)
+            {
+                <p class="empty">No skills match your search.</p>
+            }
+        </div>
+    </section>;
+
+    private RenderFragment SkillGlyph(int id, string? mark = null) => @<span class="skill-symbol">
+        <UiIcon Kind="IconKind.Skill" GameKey="@($"skill:{id}")" />
+        @if (mark is not null)
+        {
+            <span class="skill-check" aria-hidden="true">@mark</span>
+        }
+    </span>;
+
+    private RenderFragment SkillRankMeter(int rank) => @<span class="skill-rank-meter" style="--skill-rank: @(rank * 20)%" aria-hidden="true"></span>;
+
+    private RenderFragment SkillInspector() => @<section class="skill-inspector" aria-label="Skill details">
+        @{
+            var skill = InspectedSkillId is int id ? catalog!.SkillById.GetValueOrDefault(id) : null;
+            int index = skill is null ? -1 : build.Skills.FindIndex(choice => choice.Id == skill.Id);
+            var choice = index < 0 ? null : build.Skills[index];
+            int rank = choice?.Rank ?? 5;
+        }
+        <header class="skill-inspection-heading">
+            @if (skill is not null)
+            {
+                @SkillGlyph(skill.Id)
+                <div>
+                    <h3>@skill.Name</h3>
+                    <div class="skill-inspection-rank">
+                        <span>@(choice is null ? $"Rank {rank} preview" : index >= SkillSlots ? $"Rank {rank} · Inactive" : $"Rank {rank}")</span>
+                        @SkillRankMeter(rank)
+                    </div>
+                </div>
+            }
+            else
+            {
+                <h3>Skill details</h3>
+            }
+        </header>
+        <div @key="skill?.Id" class="skill-effect" tabindex="0" role="region" aria-label="Skill effect">
+            @if (skill is null)
+            {
+                <p class="muted">No skill highlighted.</p>
+            }
+            else if (compareSkillRanks)
+            {
+                <dl class="skill-all-ranks">
+                    @for (int position = 0; position < skill.Effects.Length; position++)
+                    {
+                        <dt>Rank @(position + 1)</dt><dd>@Describe(skill.Effects[position])</dd>
+                    }
+                </dl>
+            }
+            else
+            {
+                <h4>Skill description</h4>
+                <p>@Describe(skill.Effects[rank - 1])</p>
+            }
+        </div>
+        <dl class="skill-acquisition">
+            @if (skill is not null)
+            {
+                <dt>Acquired class</dt><dd>@catalog!.ClassById.GetValueOrDefault(skill.ClassId)?.Name</dd>
+                @if (skill.AcquiredRank > 0)
+                {
+                    <dt>Acquired rank</dt><dd>@skill.AcquiredRank</dd>
+                }
+            }
+        </dl>
+        <div class="skill-inspection-controls">
+            @if (choice is not null && skill is not null)
+            {
+                @RankControl(choice.Rank, skill.Name, value => SetSkillRank(choice, value))
+                <button type="button" class="skill-text-action" @onclick="() => RemoveSkill(choice)">Unequip</button>
+            }
+            else if (skill is not null && build.Skills.Count >= SkillSlots)
+            {
+                <span class="skill-limit">Slots full</span>
+            }
+            @if (skill is not null)
+            {
+                <button type="button" class="skill-text-action skill-rank-toggle" aria-pressed="@compareSkillRanks.ToString().ToLowerInvariant()"
+                        @onclick="() => compareSkillRanks = !compareSkillRanks">@(compareSkillRanks ? "Current rank" : "Compare ranks")</button>
+            }
+        </div>
+    </section>;
+
+    private RenderFragment FrameSettings(FrameDefinition frame) => @<section class="panel skell-equipment-panel">
+        <header class="panel-heading">
+            <h2>Frame augments</h2>
+            <span class="panel-count">@build.FrameAugments.Count(id => id is not null) / @build.FrameAugments.Length equipped</span>
+        </header>
+        <div class="skell-equipment-content">
+            <div class="frame-details">
+                <span>Armor class <strong>@FrameWeight(frame.Weight)</strong></span>
+                <span>Fuel <strong>@frame.Fuel.ToString("N0")</strong></span>
+                @if (frame.Ares) { <span class="tag">Fixed equipment</span> }
+            </div>
+            @if (build.FrameAugments.Length == 0)
+            {
+                <p class="empty">This frame has no augment sockets.</p>
+            }
+            else
+            {
+                <div class="gear-list" data-menu-list>
+                    @for (int i = 0; i < build.FrameAugments.Length; i++)
+                    {
+                        int index = i;
+                        bool selected = SelectedFrameAugment == index;
+                        string? id = build.FrameAugments[index];
+                        <button type="button" class="gear-row @(selected ? "gear-selected" : null)" data-menu-item
+                                aria-pressed="@(selected ? "true" : "false")" aria-controls="frame-augment-details"
+                                @onclick="() => frameAugmentIndex = index" @onfocus="() => frameAugmentIndex = index">
+                            <span class="gear-symbol"><UiIcon Kind="IconKind.Socket" /></span>
+                            <span class="gear-name">
+                                <span class="gear-slot">Frame augment @(index + 1)</span>
+                                <strong>@(id is null ? "Empty slot" : catalog!.AugmentById[id].Name)</strong>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </section>;
+
+    private RenderFragment FrameAugmentInspector() => @<section id="frame-augment-details" class="panel inspection-panel" aria-label="Selected frame augment">
+        @{ int index = SelectedFrameAugment; }
+        @if (index >= 0)
+        {
+            var augment = build.FrameAugments[index] is string id ? catalog!.AugmentById[id] : null;
+            <header class="inspection-heading">
+                <span class="gear-symbol"><UiIcon Kind="IconKind.Socket" /></span>
+                <div><small>Frame augment @(index + 1)</small><h2>@(augment?.Name ?? "Empty slot")</h2></div>
+            </header>
+            @if (augment is not null)
+            {
+                <div class="inspection-content"><p>@Describe(augment.EffectId)</p></div>
+            }
+            <footer class="inspection-actions">
+                <button type="button" class="button primary" @onclick="() => PickAugment(null, index)">
+                    @(augment is null ? "Equip augment" : "Change augment")
+                </button>
+                @if (augment is not null)
+                {
+                    <button type="button" class="button danger" @onclick="() => ClearSocket(null, index)">Remove augment</button>
+                }
+            </footer>
+        }
+        else
+        {
+            <header class="panel-heading"><h2>Frame augment details</h2></header>
+        }
+    </section>;
+
+    private RenderFragment RankControl(int rank, string name, Func<int, Task> change) => @<select class="rank-control"
+        aria-label="Rank for @name" value="@rank" @onchange="args => change(int.Parse(args.Value!.ToString()!))">
+        @for (int i = 1; i <= 5; i++)
+        {
+            <option value="@i">Rank @i</option>
+        }
+    </select>;
+
+    private RenderFragment Socket(string? id, int index, Action choose, Func<Task> clear) => @<div class="socket">
+        <button type="button" class="socket-button" @onclick="choose">
+            <UiIcon Kind="IconKind.Socket" CssClass="socket-glyph" />
+            <span>@(id is null ? $"Socket {index + 1} · Empty" : catalog!.AugmentById[id].Name)</span>
+        </button>
+        @if (id is not null)
+        {
+            <button type="button" class="button icon-button" aria-label="Remove augment in socket @(index + 1)" @onclick="clear">×</button>
+        }
+    </div>;
+
+    private (GearSlot Slot, GearDefinition? Gear) CoveringMount(GearSlot slot) => build.Gear
+        .Where(pair => pair.Key != slot)
+        .Select(pair => (pair.Key, Gear: catalog!.GearById[pair.Value.Id]))
+        .FirstOrDefault(row => row.Gear.Occupies.Contains(slot));
+
+    private RenderFragment GearList(string title, IReadOnlyList<GearSlot> slots) => @<section class="panel slot-panel">
+        <header class="panel-heading"><h2>@title</h2></header>
+        <div class="gear-list" data-menu-list>
+            @foreach (var slot in slots) { @GearRow(slot) }
+        </div>
+    </section>;
+
+    private RenderFragment GearRow(GearSlot slot, ArtDefinition? art = null) => @<button type="button" class="gear-row @(SelectedSlot == slot ? "gear-selected" : null)"
+            aria-pressed="@(SelectedSlot == slot ? "true" : "false")" aria-controls="selected-gear" data-menu-item
+            @onclick="() => SelectGear(slot)" @onfocus="() => SelectGear(slot)">
+        @{
+            var item = planner!.GetGear(build, slot);
+            var covering = item is null ? CoveringMount(slot).Gear : null;
+        }
+        <span class="gear-symbol">
+            <UiIcon Kind="@BuildIcons.Gear(slot, item?.WeaponType ?? 0)" GameKey="@($"gear:{slot}")" />
+        </span>
+        <span class="gear-name">
+            <span class="gear-slot">@Labels.Slot(slot)</span>
+            <strong>@(item?.Name ?? covering?.Name ?? "Empty")</strong>
+        </span>
+        @if (item is not null)
+        {
+            <span class="gear-level">Lv. @item.Level</span>
+        }
+        else if (covering is not null)
+        {
+            <span class="tag">Occupied</span>
+        }
+        @if (art is not null)
+        {
+            <span class="gear-art-badge"><ArtBadge Art="art" /></span>
+        }
+    </button>;
+
+    private RenderFragment GearInspector(GearSlot slot) => @<section id="selected-gear" class="panel inspection-panel" aria-label="Selected equipment">
+        @{
+            var item = planner!.GetGear(build, slot);
+            var (owner, covering) = item is null ? CoveringMount(slot) : default;
+            bool locked = FixedSkellGear;
+        }
+        <header class="inspection-heading">
+            <span class="gear-symbol">
+                <UiIcon Kind="@BuildIcons.Gear(slot, item?.WeaponType ?? 0)" GameKey="@($"gear:{slot}")" />
+            </span>
+            <div><small>@Labels.Slot(slot)</small><h2>@(item?.Name ?? covering?.Name ?? "Empty slot")</h2></div>
+            @if (locked) { <span class="tag">Fixed</span> }
+        </header>
+        @if (item is not null)
+        {
+            var equipped = build.Gear[slot];
+            <div class="inspection-content">
+                <InspectionDetails Details="@GearOption(item, slot).Preview" ShowEffects="false" />
+            </div>
+            @if (active == Page.Skell && planner!.SkellArts(build).FirstOrDefault(row => row.Mount == slot).Art is { } art)
+            {
+                <details @key="(slot, art.Id)" class="inspection-group skell-art-details">
+                    <summary>@art.Name · @art.Fuel fuel</summary>
+                    <InspectionDetails Details="@Labels.ArtInspection(catalog!, art, 1, item)" />
+                </details>
+            }
+            @if (item.UpgradeBudget > 0 || item.Traits.Any(trait => trait > 0))
+            {
+                <div class="inspection-group">
+                    <h3>Battle traits</h3>
+                    <ul class="trait-list">
+                        @for (int i = 0; i < 3; i++)
+                        {
+                            int index = i;
+                            int id = (equipped.Traits ?? item.Traits).ElementAtOrDefault(i);
+                            var trait = catalog!.AugmentById.GetValueOrDefault(BuildPlanner.TraitKey(item, id));
+                            <li>
+                                <button class="button trait-button" type="button" @onclick="() => PickTrait(slot, item, index)">
+                                    @(trait?.Name ?? "Empty")
+                                </button>
+                                @if (trait is not null) { <small>@Describe(trait.EffectId)</small> }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+            <div class="inspection-group">
+                <h3>Augments</h3>
+                <div class="socket-list">
+                    @for (int i = 0; i < equipped.Augments.Length; i++)
+                    {
+                        int index = i;
+                        @Socket(equipped.Augments[index], index, () => PickAugment(slot, index), () => ClearSocket(slot, index))
+                    }
+                    @if (equipped.Augments.Length < item.MaxSockets)
+                    {
+                        <button type="button" class="button" @onclick="() => AddSocket(slot)">Add socket</button>
+                    }
+                </div>
+            </div>
+        }
+        else if (covering is not null)
+        {
+            <p class="empty">Occupied by the weapon installed on the @Labels.Slot(owner).ToLowerInvariant().</p>
+            <footer class="inspection-actions">
+                <button type="button" class="button" @onclick="() => SelectGear(owner)">Inspect @Labels.Slot(owner).ToLowerInvariant()</button>
+            </footer>
+        }
+        @if (!locked && covering is null)
+        {
+            <footer class="inspection-actions">
+                <button type="button" class="button primary" aria-label="Change @Labels.Slot(slot)" @onclick="() => PickGear(slot)">
+                    @(item is null ? "Equip" : "Change equipment")
+                </button>
+                @if (item is not null)
+                {
+                    <button type="button" class="button danger" @onclick="() => RemoveGear(slot)">Unequip</button>
+                }
+            </footer>
+        }
+    </section>;
+}

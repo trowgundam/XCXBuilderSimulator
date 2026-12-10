@@ -1,0 +1,11 @@
+<span class="art-symbol @Art?.Category.ToString().ToLowerInvariant() @(Art is null ? "unassigned" : "")" aria-hidden="true">
+    <UiIcon Kind="@(Art is null ? IconKind.Socket : BuildIcons.Art(Art))" GameKey="@(Art is null ? null : $"art:{Art.Id}")" />
+    @if (Art?.Tp > 0)
+    {
+        <span class="art-tp">TP</span>
+    }
+</span>
+
+@code {
+    [Parameter] public ArtDefinition? Art { get; set; }
+}

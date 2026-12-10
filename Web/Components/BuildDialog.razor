@@ -1,0 +1,261 @@
+@implements IDisposable
+@inject IJSRuntime JS
+
+<dialog @ref="dialog" class="picker build-dialog @(mode == DialogMode.Manage ? "build-library-dialog" : null)"
+        aria-labelledby="build-dialog-title" @onkeydown="OnKey">
+    <header class="picker-header">
+        <h2 id="build-dialog-title">@Title</h2>
+        <div class="build-dialog-actions">
+            @if (mode != DialogMode.Manage)
+            {
+                <button type="button" class="button" disabled="@busy" @onclick="ShowLibrary">Back</button>
+            }
+            <button type="button" class="button" @onclick="CloseAsync">Close</button>
+        </div>
+    </header>
+    @if (mode == DialogMode.Manage)
+    {
+        <div class="build-library-toolbar build-dialog-actions">
+            <button id="library-new" type="button" class="button primary" autofocus disabled="@busy"
+                    @onclick='() => ShowForm(DialogMode.Create, "library-new", "new-build-name")'>New build</button>
+            <button id="library-import" type="button" class="button" disabled="@busy"
+                    @onclick='() => ShowForm(DialogMode.Import, "library-import", "import-build-code")'>
+                <UiIcon Kind="IconKind.Upload" /> Import build
+            </button>
+            <button type="button" class="button" disabled="@busy"
+                    @onclick="() => RunAsync(() => Backup.InvokeAsync())">Download library backup</button>
+        </div>
+        @if (DeletedName is not null)
+        {
+            <div class="delete-status">
+                <span role="status">Deleted @DeletedName</span>
+                <button type="button" class="button" disabled="@busy" @onclick="UndoAsync">Undo delete</button>
+            </div>
+        }
+        @if (error is not null)
+        {
+            <p class="build-library-error negative" role="alert">@error</p>
+        }
+        <ul class="build-library-list" aria-label="Saved builds">
+            @foreach (var (id, build) in Entries)
+            {
+                <li @key="id" class="build-library-row" aria-current="@(id == ActiveId ? "true" : null)">
+                    <BuildSummary Build="build" Catalog="Catalog" />
+                    <div class="build-row-actions">
+                        <button id="@($"duplicate-build-{id}")" type="button" class="button icon-button" disabled="@busy"
+                                aria-label="@($"Duplicate {build.Name}")" title="Duplicate build" @onclick="() => DuplicateAsync(id)">
+                            <UiIcon Kind="IconKind.Copy" />
+                        </button>
+                        <button id="@($"export-build-{id}")" type="button" class="button icon-button" disabled="@busy"
+                                aria-label="@($"Export {build.Name}")" title="Export build" @onclick="() => ShowExport(id, build)">
+                            <UiIcon Kind="IconKind.Download" />
+                        </button>
+                        <button id="@($"delete-build-{id}")" type="button" class="button icon-button danger" disabled="@busy"
+                                aria-label="@($"Delete {build.Name}")" title="Delete build" @onclick="() => DeleteAsync(id)">
+                            <UiIcon Kind="IconKind.Close" />
+                        </button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <form class="build-dialog-body" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            @switch (mode)
+            {
+                case DialogMode.Create:
+                    <label>Build name
+                        <input id="new-build-name" type="text" maxlength="60" required @bind="name" @bind:event="oninput" />
+                    </label>
+                    <button type="submit" class="button primary" disabled="@busy">Create build</button>
+                    break;
+                case DialogMode.Import:
+                    <label>JSON file
+                        <InputFile OnChange="ReadFileAsync" accept=".json,application/json" disabled="@busy" />
+                    </label>
+                    <label>Base64 code
+                        <textarea id="import-build-code" rows="5" spellcheck="false" @bind="code" @bind:event="oninput"></textarea>
+                    </label>
+                    <button type="submit" class="button primary" disabled="@(busy || string.IsNullOrWhiteSpace(code))">Import code</button>
+                    break;
+                case DialogMode.Export when exportBuild is { } exported:
+                    <div class="build-managed-summary"><BuildSummary Build="exported" Catalog="Catalog" /></div>
+                    <label>Base64 code
+                        <textarea id="export-build-code" rows="5" spellcheck="false" readonly @ref="codeField">@(code)</textarea>
+                    </label>
+                    <div class="build-dialog-actions">
+                        <button type="button" class="button primary" @onclick="CopyAsync">Copy code</button>
+                        <button type="button" class="button" @onclick="DownloadAsync">Download JSON</button>
+                    </div>
+                    <p class="muted" role="status">@copyStatus</p>
+                    break;
+            }
+            @if (error is not null)
+            {
+                <p class="negative" role="alert">@error</p>
+            }
+        </form>
+    }
+</dialog>
+
+@code {
+    private enum DialogMode { Manage, Create, Import, Export }
+
+    [Parameter, EditorRequired] public IEnumerable<(string Id, BuildDocument Build)> Entries { get; set; } = [];
+    [Parameter, EditorRequired] public string ActiveId { get; set; } = "";
+    [Parameter] public string? DeletedName { get; set; }
+    [Parameter, EditorRequired] public Catalog Catalog { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback<string> Create { get; set; }
+    [Parameter, EditorRequired] public EventCallback<BuildDocument> Import { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> ImportFile { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Duplicate { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Delete { get; set; }
+    [Parameter, EditorRequired] public EventCallback Backup { get; set; }
+    [Parameter, EditorRequired] public EventCallback Undo { get; set; }
+    [Parameter, EditorRequired] public EventCallback Dismiss { get; set; }
+
+    private ElementReference dialog;
+    private ElementReference codeField;
+    private DialogMode mode;
+    private BuildDocument? exportBuild;
+    private string? returnFocus;
+    private string? pendingFocus;
+    private string name = "";
+    private string code = "";
+    private string? error;
+    private string? copyStatus;
+    private bool busy;
+    private bool disposed;
+
+    private string Title => mode switch
+    {
+        DialogMode.Create => "New build",
+        DialogMode.Import => "Import build",
+        DialogMode.Manage => "Manage builds",
+        _ => "Export build",
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("xcx.openDialog", dialog);
+        if (pendingFocus is { } id)
+        {
+            pendingFocus = null;
+            await JS.InvokeVoidAsync("xcx.focusBuildDialog", dialog, id);
+        }
+    }
+
+    private void ShowForm(DialogMode next, string invoker, string input)
+    {
+        mode = next;
+        error = null;
+        returnFocus = invoker;
+        pendingFocus = input;
+        name = code = "";
+        copyStatus = null;
+    }
+
+    private void ShowExport(string id, BuildDocument build)
+    {
+        ShowForm(DialogMode.Export, $"export-build-{id}", "export-build-code");
+        exportBuild = build;
+        code = build.ExportCode();
+    }
+
+    private void ShowLibrary()
+    {
+        mode = DialogMode.Manage;
+        exportBuild = null;
+        error = null;
+        pendingFocus = returnFocus;
+    }
+
+    private Task SubmitAsync() => mode switch
+    {
+        DialogMode.Create => CompleteAsync(() => Create.InvokeAsync(name)),
+        DialogMode.Import when !string.IsNullOrWhiteSpace(code) =>
+            CompleteAsync(() => Import.InvokeAsync(BuildDocument.ImportCode(code))),
+        _ => Task.CompletedTask,
+    };
+
+    private Task ReadFileAsync(InputFileChangeEventArgs args) => CompleteAsync(async () =>
+    {
+        await using var stream = args.File.OpenReadStream(8 * 1024 * 1024);
+        using var reader = new StreamReader(stream);
+        var json = await reader.ReadToEndAsync();
+        if (!disposed) await ImportFile.InvokeAsync(json);
+    });
+
+    private Task CompleteAsync(Func<Task> action)
+        => RunAsync(async () =>
+        {
+            await action();
+            if (!disposed) ShowLibrary();
+        });
+
+    private Task DuplicateAsync(string id) => RunAsync(async () =>
+    {
+        await Duplicate.InvokeAsync(id);
+        pendingFocus = $"duplicate-build-{id}";
+    });
+
+    private Task DeleteAsync(string id) => RunAsync(async () =>
+    {
+        await Delete.InvokeAsync(id);
+        pendingFocus = "library-new";
+    });
+
+    private Task UndoAsync() => RunAsync(async () =>
+    {
+        await Undo.InvokeAsync();
+        pendingFocus = "library-new";
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            await action();
+        }
+        catch (FormatException)
+        {
+            error = "Enter a valid base64 build code.";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Text.Json.JsonException
+                                          or ArgumentException or JSException)
+        {
+            error = mode switch
+            {
+                DialogMode.Manage => "Could not change the build library.",
+                _ when exception is JSException => "Could not save the imported builds in this browser.",
+                _ => "Could not read this build. Check the code or JSON file and try again.",
+            };
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        copyStatus = await JS.InvokeAsync<bool>("xcx.copyBuildCode", codeField)
+            ? "Build code copied."
+            : "Build code selected. Use your device’s Copy command.";
+    }
+
+    private Task DownloadAsync() => JS.InvokeVoidAsync("xcx.downloadBuild", exportBuild!.Name, exportBuild.Export()).AsTask();
+    private Task OnKey(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private async Task CloseAsync()
+    {
+        await JS.InvokeVoidAsync("xcx.closeDialog", dialog);
+        await Dismiss.InvokeAsync();
+    }
+
+    public void Dispose() => disposed = true;
+}

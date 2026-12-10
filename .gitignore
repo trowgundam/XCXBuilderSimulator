@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Private game dumps, keys, and extracted resources
+/Non-Git Resources/
+
 # User-specific files
 *.rsuser
 *.suo
