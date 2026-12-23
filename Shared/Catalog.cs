@@ -71,7 +71,10 @@ public enum SkellOverdriveEffectKind
 }
 public sealed record SkellOverdriveEffect(SkellOverdriveEffectKind Kind, int Amount);
 public sealed record SkellOverdrivePhase(int Seconds, int Chance);
-public sealed record AugmentDefinition(string Id, string Name, AugmentSlot Slot, int EffectId);
+public sealed record AugmentDefinition(string Id, string Name, AugmentSlot Slot, int EffectId)
+{
+    [JsonInclude] internal bool CanUpgrade { get; init; }
+}
 public sealed record EffectDefinition(int Id, int Group, int Type, int Condition, int Target, int Chance,
     int Amount, int Extra, int Cap, string? Description = null)
 {
@@ -106,6 +109,8 @@ public sealed class Catalog
     public required ArtDefinition[] Arts { get; init; }
     public required GearDefinition[] Equipment { get; init; }
     public required FrameDefinition[] Frames { get; init; }
+    [JsonInclude] internal Dictionary<int, int[]> TraitPools { get; init; } = [];
+    [JsonInclude] internal Dictionary<string, int[][]> TraitDrops { get; init; } = [];
     public required AugmentDefinition[] Augments { get; init; }
     public required EffectDefinition[] Effects { get; init; }
     public required StatusDefinition[] Statuses { get; init; }

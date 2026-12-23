@@ -606,7 +606,7 @@ else
             slot is GearSlot.Melee or GearSlot.Ranged ? "Weapon type" : BuildPlanner.Mounts.Contains(slot) ? "Attack type" : null, Slot: slot, FilterKey: $"gear-{slot}");
     }
 
-    private Picker.Option GearOption(GearDefinition gear, GearSlot slot, WeaponStats? equipped = null)
+    private Picker.Option GearOption(GearDefinition gear, GearSlot slot, WeaponStats? equipped = null, bool preview = true)
     {
         string? category = catalog!.WeaponTypes.GetValueOrDefault(gear.WeaponType);
         if (gear.IsWeapon && !gear.IsGround)
@@ -662,11 +662,13 @@ else
             }
         }
         facts.Add(new("Base augment sockets", gear.Sockets.ToString()));
-        facts.Add(new("Trait upgrades", gear.UpgradeBudget.ToString()));
+        if (preview && gear.UpgradeBudget > 0 && (gear.Traits.Any(id => id != 0) || catalog!.TraitDrops.ContainsKey(gear.Id)))
+            facts.Add(new("Trait upgrades", gear.UpgradeBudget.ToString()));
         var traits = gear.Traits.Where(id => id != 0)
             .Select(id => catalog.AugmentById.GetValueOrDefault(BuildPlanner.TraitKey(gear, id)))
             .OfType<AugmentDefinition>().ToArray();
         var effects = traits.Select(trait => $"{trait.Name} · {Describe(trait.EffectId)}").ToList();
+        if (catalog!.TraitDrops.ContainsKey(gear.Id)) effects.Add("Random drop traits available");
         string? coverage = traits.Any(trait => !catalog.EffectById.TryGetValue(trait.EffectId, out var effect) ||
             StatCalculator.Coverage(effect) == EffectCoverage.Unmodeled)
             ? "Some listed traits are excluded from the simulator's calculations."
@@ -719,19 +721,11 @@ else
             id => sockets[index] = id, sockets[index], slot is null ? "Equip augment" : "Socket augment", "Effect type", FilterKey: $"augment-{group}", SocketEdit: true);
     }
 
-    private void PickTrait(GearSlot slot, GearDefinition gear, int index)
+    private async Task UpdateTraits(GearSlot slot, EquippedGear item)
     {
-        var selected = build.Gear[slot];
-        var traits = (selected.Traits ?? gear.Traits).ToArray();
-        picker = new OpenPicker($"Battle trait {index + 1}", gear.Name, "traits or effects",
-            catalog!.Augments.Where(augment => augment.Slot == gear.AugmentSlot)
-                .OrderBy(augment => augment.Name, StringComparer.OrdinalIgnoreCase).Select(AugmentOption)
-                .Prepend(new Picker.Option("", "Empty trait")).ToArray(),
-            id =>
-            {
-                traits[index] = id.Length == 0 ? 0 : int.Parse(id.AsSpan(2));
-                build.Gear[slot] = selected with { Traits = traits };
-            }, traits[index] == 0 ? "" : BuildPlanner.TraitKey(gear, traits[index]), "Set trait", "Effect type");
+        RememberGear();
+        build.Gear[slot] = item;
+        await SaveAsync();
     }
 
     private Picker.Option AugmentOption(AugmentDefinition augment)
@@ -1381,7 +1375,7 @@ else
         {
             var equipped = build.Gear[slot];
             <div class="inspection-content">
-                <InspectionDetails Details="@GearOption(item, slot, item.IsWeapon ? stats!.Weapon(build, slot) : null).Preview" ShowEffects="false" />
+                <InspectionDetails Details="@GearOption(item, slot, item.IsWeapon ? stats!.Weapon(build, slot) : null, preview: false).Preview" ShowEffects="false" />
             </div>
             @if (active == Page.Skell && planner!.SkellArts(build).FirstOrDefault(row => row.Mount == slot).Art is { } art)
             {
@@ -1390,26 +1384,8 @@ else
                     <InspectionDetails Details="@Labels.ArtInspection(catalog!, art, 1, item)" />
                 </details>
             }
-            @if (item.UpgradeBudget > 0 || item.Traits.Any(trait => trait > 0))
-            {
-                <div class="inspection-group">
-                    <h3>Battle traits</h3>
-                    <ul class="trait-list">
-                        @for (int i = 0; i < 3; i++)
-                        {
-                            int index = i;
-                            int id = (equipped.Traits ?? item.Traits).ElementAtOrDefault(i);
-                            var trait = catalog!.AugmentById.GetValueOrDefault(BuildPlanner.TraitKey(item, id));
-                            <li>
-                                <button class="button trait-button" type="button" @onclick="() => PickTrait(slot, item, index)">
-                                    @(trait?.Name ?? "Empty")
-                                </button>
-                                @if (trait is not null) { <small>@Describe(trait.EffectId)</small> }
-                            </li>
-                        }
-                    </ul>
-                </div>
-            }
+            <TraitEditor @key="(slot, item.Id)" Catalog="catalog!" Gear="item" Equipped="equipped"
+                         Changed="value => UpdateTraits(slot, value)" />
             <div class="inspection-group">
                 <h3>Augments</h3>
                 <div class="socket-list">

@@ -16,6 +16,10 @@ Select the level next to **Max level** to filter by your character’s current l
 
 Under **Manage builds**, use **Compare** to run two builds with the active build’s target, combat mode and timeline. Shared Arts use primary cooldown. In **Combat lab**, duplicate a step to repeat it one second later. Steps display in time order. DPS uses the time from zero through the final event. Missing expected damage, including damage-over-time snapshots, leaves damage and DPS blank. Expand the results notes for resources and calculation limits.
 
+Use **−** and **+** to plan battle trait upgrades. All traits on an item share its upgrade budget. The minus button undoes planned upgrades down to the original rank. Augment sockets are separate.
+
+For random equipment, **Choose drop traits** sets the original traits in drop order. Choose the ranks the item had when it dropped, then apply upgrades. **Change drop** starts a different roll and resets its upgrades. Until a roll is selected, calculations use the stock traits, if any.
+
 In the Arts menu, hover or focus an icon to preview the Art, or click an icon in the list to equip or remove it. Drag an equipped ground Art to another slot or focus it and use Shift with the left or right arrow key. Dropping on an occupied slot swaps the Arts. Removing an Art leaves its slot empty. Use the arrow keys to move through focused menu rows. In a picker, press Down from the search field to move to the results, Enter on the highlighted result to confirm, or Escape to close the picker.
 
 The Skills tab shows equipped slots above rows of class skill icons. Click an icon in the list to equip or remove it. Hover or focus an icon to see its effect and acquisition rank. The details panel lets you change a skill's equipped rank or compare effects across ranks. Use the red × on an equipped Art or skill to remove it from its slot. Catalog pickers scroll continuously and provide filters for the data available in each list.
@@ -49,6 +53,10 @@ python tools/import_catalog.py \
 ```
 
 The appendage projector uses the system xxHash library and `zstd` to read the archive. Keep game files, keys, and raw exports in `Non-Git Resources/`. Appendage selectors use the resource IDs because the game supplies a generic appendage label. The data includes multiple internal variants with the same display name. IDs distinguish them.
+
+The drop editor combines gold and silver item sources with the count and trait tables. It checks possible rolls, not their likelihood or whether a particular enemy drops the item. The 2.0.0 executable selects the pools at `0x856d0`, rolls trait counts at `0x873f0` and excludes previously selected IDs at `0x874f0`. For upgrades it adds each counter to its original trait ID at `0x33ebe0`, totals the counters at `0x33ec30` and checks the current rank’s recipe at `0x53fb20`.
+
+Older builds record only final trait IDs. The importer prefers matching stock traits, then a valid roll requiring the fewest upgrades. Invalid replacements revert to the original traits. A random item with no matching roll returns to its stock state.
 
 The game’s shop tables identify which variants can be installed in each socket. Variants with no shop classification still appear as innate traits when equipment references them. Existing saves preserve installed variants whose socket category is unresolved.
 

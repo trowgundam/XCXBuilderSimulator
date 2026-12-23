@@ -439,9 +439,19 @@ label:has(input[type="checkbox"]) { align-items: center; }
 .button.danger { border-color: #805962; color: #ffbbbd; }
 .button.danger:hover:not(:disabled) { background: #532d39; border-color: #d08b99; }
 .trait-list { display: grid; gap: .35rem; list-style: none; margin: 0; padding: 0; }
-.trait-list li { display: flex; align-items: start; flex-wrap: wrap; gap: .2rem .45rem; }
-.trait-list small { line-height: 1.35; flex: 1 1 9rem; }
-.trait-button { min-height: 30px; font-size: .78rem; padding: .2rem .45rem; }
+.trait-list li, .trait-heading, .trait-controls { display: flex; gap: .35rem; align-items: center; }
+.trait-heading, .trait-list li { justify-content: space-between; }
+.trait-heading span { color: var(--muted); font-weight: 400; }
+.trait-list strong { font-size: .82rem; }
+.trait-list small { display: block; line-height: 1.35; }
+.trait-list .trait-controls .button { padding: .15rem; min-height: 32px; width: 32px; }
+.trait-drop { display: grid; gap: .4rem; margin-top: .4rem; }
+.trait-drop select { min-width: 0; width: 100%; }
+.trait-drop .button { font-size: .8rem; }
+.trait-drop > .button { justify-self: start; }
+@media (pointer: coarse) {
+    .trait-list .trait-controls .button { width: 42px; min-height: 42px; }
+}
 .socket-list { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .socket { display: inline-flex; min-width: 0; align-items: center; gap: .2rem; max-width: 100%; }
 .socket-button {

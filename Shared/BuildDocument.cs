@@ -3,7 +3,13 @@ using System.Text.Json;
 
 namespace XCXBuilderSimulator.Shared;
 
-public sealed record EquippedGear(string Id, string?[] Augments, int[]? Traits = null);
+public sealed record EquippedGear(string Id, string?[] Augments, int[]? Traits = null)
+{
+    // Traits holds effective IDs for compatibility with existing builds and calculators.
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    internal int[]? RolledTraits { get; init; }
+}
 public sealed record SkillChoice(int Id, int Rank);
 public sealed record ArtChoice(string Id, int Rank);
 public sealed record StatusChoice(int Id, int Tier, CombatSide Side, decimal? Duration = null);
@@ -217,17 +223,11 @@ public sealed class BuildPlanner(Catalog catalog)
                 continue;
             }
 
-            var traits = equipment!.Traits;
-            if (traits is not null)
+            var repaired = new BattleTraits(catalog, item).Repair(equipment!);
+            build.Gear[slot] = repaired with
             {
-                Array.Resize(ref traits, 3);
-                traits = traits.Select(id => catalog.AugmentById.ContainsKey(TraitKey(item, id)) ? id : 0).ToArray();
-            }
-            build.Gear[slot] = equipment with
-            {
-                Augments = RepairAugments(equipment.Augments, item.AugmentSlot,
-                    Math.Clamp(equipment.Augments?.Length ?? item.Sockets, item.Sockets, item.MaxSockets)),
-                Traits = traits,
+                Augments = RepairAugments(repaired.Augments, item.AugmentSlot,
+                    Math.Clamp(repaired.Augments?.Length ?? item.Sockets, item.Sockets, item.MaxSockets)),
             };
         }
         if (frame is { Ares: true })

@@ -258,12 +258,71 @@ foreach (var weapon in catalog.Equipment.Where(g => g.ArtId > 0 && g.Slots.Any(B
     }
 }
 
+var ares = new BuildDocument();
+planner.FitFrame(ares, 251);
+var helm = ares.Gear[GearSlot.SkellHead];
+var helmRules = new BattleTraits(catalog, catalog.GearById[helm.Id]);
+Check("sa:931", helm.Id, "Ares 90 head armor");
+Check(false, helmRules.HasDrops, "Ares 90 has no random helm traits");
+Check(false, helmRules.CanChange(helm, 0, -1), "Cannot reduce the factory rank");
+var basePotential = stats.Calculate(ares, true).Values[Stat.Potential];
+for (int slot = 0; slot < 3; slot++)
+{
+    for (int rank = 0; rank < 4; rank++)
+        helm = helmRules.Change(helm, slot, 1);
+    Check(false, helmRules.CanChange(helm, slot, 1), "Rank XX stops before the next trait family");
+}
+Check(0, helmRules.Remaining(helm), "All three traits share twelve upgrades");
+Check(true, helm.Traits!.SequenceEqual([160, 100, 1615]), "Potential, evasion and ether damage reach XX");
+ares.Gear[GearSlot.SkellHead] = helm;
+var upgradedPotential = stats.Calculate(ares, true).Values[Stat.Potential];
+Check(basePotential.Flat + 20, upgradedPotential.Flat, "Upgraded Potential adds 20 before percentage bonuses");
+Check(basePotential.Total + 25, upgradedPotential.Total, "Ares percentage bonuses amplify Potential");
+var reloaded = BuildDocument.Import(ares.Export());
+planner.Repair(reloaded);
+Check(true, reloaded.Gear[GearSlot.SkellHead].Traits!.SequenceEqual(helm.Traits!), "Fixed frame upgrades survive reload");
+Check(1, helmRules.Remaining(helmRules.Change(helm, 0, -1)), "Undo one rank");
+Check(true, helmRules.Repair(helm with { Traits = [1, 0, 1612] }).Traits!.SequenceEqual([156, 96, 1612]),
+    "Repair replaces swapped and cleared innate traits but keeps valid upgrades");
+
+var oneUpgrade = new BattleTraits(catalog, catalog.GearById["ga:330"]);
+var headgear = oneUpgrade.Change(new EquippedGear("ga:330", []), 0, 1);
+Check(false, oneUpgrade.CanChange(headgear, 1, 1), "Shared equipment budget blocks another trait");
+Check(true, oneUpgrade.CanChange(oneUpgrade.Change(headgear, 0, -1), 1, 1), "Reallocate a planned upgrade");
+
+var dropRules = new BattleTraits(catalog, catalog.GearById["gw:194"]);
+Check(true, dropRules.IsRoll([641, 721]), "Advanced Iron Sword can roll weapon power and TP gain");
+Check(false, dropRules.IsRoll([641, 641]), "Previously drawn IDs leave the pool");
+Check(false, dropRules.IsRoll([156]), "Unrelated augment cannot become a drop trait");
+var rolledSword = dropRules.SetRoll(new EquippedGear("gw:194", []), [641, 721]);
+Check(false, dropRules.CanChange(rolledSword, 1, 1), "Unranked TP gain has no upgrade recipe");
+var randomBuild = new BuildDocument();
+randomBuild.Gear[GearSlot.Melee] = dropRules.Change(rolledSword, 0, 1);
+var loadedDrop = BuildDocument.Import(randomBuild.Export());
+planner.Repair(loadedDrop);
+var restoredSword = loadedDrop.Gear[GearSlot.Melee];
+Check(true, restoredSword.RolledTraits!.SequenceEqual([641, 721]), "Original roll survives serialization");
+Check(4, dropRules.Remaining(restoredSword), "Reload retains spent upgrades");
+Check(true, dropRules.Repair(restoredSword with { RolledTraits = null }).RolledTraits!.SequenceEqual([641, 721]),
+    "Infer the original drop from legacy upgraded IDs");
+var goldOnly = new BattleTraits(catalog, catalog.GearById["sw:157"]);
+Check(true, goldOnly.IsRoll([228, 47, 87]), "Gold three-trait roll");
+Check(false, goldOnly.IsRoll([47, 228, 87]), "Gold first trait uses the good pool");
+Check(false, goldOnly.IsRoll([228, 47]), "Required third trait cannot be omitted");
+foreach (var (id, paths) in catalog.TraitDrops)
+{
+    var gear = catalog.GearById[id];
+    foreach (int pool in paths.SelectMany(path => path).Distinct())
+        Check(true, catalog.TraitPools[pool].All(trait => catalog.AugmentById.ContainsKey(BuildPlanner.TraitKey(gear, trait))),
+            $"Every drop trait resolves for {id}");
+}
+
 var customized = BuildDocument.Import("""{"gear":{"Melee":{"id":"gw:21","traits":[],"augments":["g:641","g:644"]},"Head":{}}}""");
 planner.Repair(customized);
 Check(false, customized.Gear.ContainsKey(GearSlot.Head), "Drop gear without an ID");
 planner.Equip(customized, GearSlot.Melee, "gw:21");
 var sword = customized.Gear[GearSlot.Melee];
-Check(3, sword.Traits!.Length, "Short imported trait lists have three editable slots");
+Check(3, sword.Traits!.Length, "Short imported trait lists are normalized to three slots");
 Check(180, stats.Weapon(customized, GearSlot.Melee).Power, "Reselecting preserves +5% then +20% power");
 (sword.Augments[0], sword.Augments[1]) = (sword.Augments[1], sword.Augments[0]);
 Check(180, stats.Weapon(customized, GearSlot.Melee).Power, "Combined power is independent of socket order");
