@@ -31,6 +31,7 @@ public sealed record ArtDefinition(string Id, string Name, bool Skell, int Weapo
     int Shots, int Tp, int TpGain, double MotionValue, ArtRank[] Ranks, string? Target = null, string[]? Description = null)
 {
     public CooldownBonus[] CooldownBonuses { get; init; } = [];
+    [JsonInclude] internal bool LastBuffOnly { get; init; }
     public int ArtNumber { get; init; }
     public int AttackStatDivisor { get; init; } = 1;
 }
@@ -89,7 +90,10 @@ public sealed record SoulVoiceDefinition(int Id, string Name, SoulVoiceOption[] 
 public sealed record WeatherEffect(int Status, int GroundTier, int SkellTier, int EnemyTier);
 public sealed record WeatherDefinition(int Id, string Name, WeatherEffect[] Effects);
 public sealed record EnemyDefinition(int Id, string Name, int MinimumLevel, int MaximumLevel, bool Tyrant, int Genus,
-    int Defense, int[] Resistances, int[] Growth, int Revision, EnemyPart[] Parts);
+    int Defense, int[] Resistances, int[] Growth, int Revision, EnemyPart[] Parts)
+{
+    [JsonInclude] internal int Family { get; init; }
+}
 
 public sealed class Catalog
 {

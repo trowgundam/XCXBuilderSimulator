@@ -71,6 +71,12 @@ else
                 <div class="notice" role="alert">@error <button type="button" class="button" @onclick="() => error = null">Dismiss</button></div>
             }
 
+            @if (build.Gear.Values.Select(item => catalog.GearById[item.Id])
+                .Where(item => item.IsGround && item.Level > build.Level).Max(item => (int?)item.Level) is int requiredLevel)
+            {
+                <div class="notice" role="status">Estimates include ground gear that requires level @requiredLevel. Your character is level @build.Level.</div>
+            }
+
             @if (active is Page.Ground or Page.Skell)
             {
                 bool skell = active == Page.Skell;
@@ -480,7 +486,7 @@ else
             slot is GearSlot.Melee or GearSlot.Ranged ? "Weapon type" : BuildPlanner.Mounts.Contains(slot) ? "Attack type" : null);
     }
 
-    private Picker.Option GearOption(GearDefinition gear, GearSlot slot)
+    private Picker.Option GearOption(GearDefinition gear, GearSlot slot, WeaponStats? equipped = null)
     {
         string? category = catalog!.WeaponTypes.GetValueOrDefault(gear.WeaponType);
         if (gear.IsWeapon && !gear.IsGround)
@@ -496,15 +502,23 @@ else
         if (gear.IsWeapon)
         {
             facts.Add(new("Attribute", attribute!));
-            facts.Add(new("Weapon power", gear.Damage.ToString("N0")));
-            facts.Add(new("Stability", $"±{gear.Stability}%"));
+            facts.Add(new("Weapon power", (equipped?.Power ?? gear.Damage).ToString("N0")));
+            facts.Add(new("Stability", $"±{equipped?.Stability ?? gear.Stability}%"));
+            if (equipped is not null && (equipped.Power != gear.Damage || equipped.Stability != gear.Stability))
+            {
+                facts.Add(new("Base power and stability", $"{gear.Damage:N0} · ±{gear.Stability}%"));
+            }
+            if (gear.Magazine > 0)
+            {
+                facts.Add(new(equipped is null ? "Base magazine" : "Magazine", (equipped?.Magazine ?? gear.Magazine).ToString()));
+            }
             if (gear.Accuracy != 0)
             {
-                facts.Add(new("Accuracy bonus", gear.Accuracy.ToString("+0;-0")));
+                facts.Add(new("Auto-attack accuracy bonus", gear.Accuracy.ToString("+0;-0")));
             }
             if (gear.Recast > 0)
             {
-                facts.Add(new(gear.IsGround ? "Auto-attack interval" : "Cooldown",
+                facts.Add(new(gear.IsGround ? "Auto-attack interval" : "Base cooldown",
                     $"{gear.Recast / CombatCalculator.FramesPerSecond:0.##} s"));
             }
             if (gear.Occupies.Any(mount => mount != slot))
@@ -1241,12 +1255,12 @@ else
         {
             var equipped = build.Gear[slot];
             <div class="inspection-content">
-                <InspectionDetails Details="@GearOption(item, slot).Preview" ShowEffects="false" />
+                <InspectionDetails Details="@GearOption(item, slot, item.IsWeapon ? stats!.Weapon(build, slot) : null).Preview" ShowEffects="false" />
             </div>
             @if (active == Page.Skell && planner!.SkellArts(build).FirstOrDefault(row => row.Mount == slot).Art is { } art)
             {
                 <details @key="(slot, art.Id)" class="inspection-group skell-art-details">
-                    <summary>@art.Name · @art.Fuel fuel</summary>
+                    <summary>@art.Name · @art.Fuel base fuel</summary>
                     <InspectionDetails Details="@Labels.ArtInspection(catalog!, art, 1, item)" />
                 </details>
             }

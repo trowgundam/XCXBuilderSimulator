@@ -139,7 +139,7 @@ def arts(tables, english):
                 description=labels["descriptions"].get(row["Caption"], []),
                 cooldownBonuses=[dict(type=b["Type"], stage=b["Pt"], percent=b["Param"]) for b in
                                  (cooldown.get(row.get(f"DrBonus[{i}]", 0)) for i in range(2)) if b],
-                artNumber=row["ArtsNo"],
+                artNumber=row["ArtsNo"], lastBuffOnly=bool(row["Flag(LastBuff)"]),
                 attackStatDivisor=1 if row["ArtsNo"] else max(1, row["ShotNum"]),
                 ranks=[dict(power=info["DmgMgn"], cooldown=info["RecastFrm"],
                             effectId=info["Enhance"], buffTier=info["BuffLv"])] if skell else
@@ -308,7 +308,8 @@ def build_catalog(tables, english, appendages):
         part_file = str(resource.get("Parts", "")).lower()
         rows["enemies"].append(dict(
             id=r["$id"], name=name, minimumLevel=r["LvMin"], maximumLevel=r["LvMax"],
-            tyrant=bool(r["Flag(Named)"]), genus=resource.get("TypeGenus", 0), defense=param["Def"],
+            tyrant=bool(r["Flag(Named)"]), genus=resource.get("TypeGenus", 0),
+            family=resource.get("TypeFamily", 0), defense=param["Def"],
             resistances=values(param, RESISTANCE_KEYS),
             growth=values(param, tuple(f"{key}Rev" for key in STAT_KEYS)),
             revision=r["ParamRev"], parts=appendages.get(part_file, []),

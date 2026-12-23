@@ -223,7 +223,7 @@
                 <input type="number" min="0" max="50000" value="@Scenario.StartingResource"
                        @onchange="args => Override(args, value => Scenario.StartingResource = value ?? 0, 0, 50000)" />
             </label>
-            <label>Aux Energy seconds
+            <label>Aux Energy units
                 <input type="number" min="0" max="240" step="1" value="@Scenario.AuxEnergy" @onchange="ChangeAux" />
             </label>
             @if (Scenario.Skell)
@@ -310,11 +310,11 @@
         {
             <div class="timeline-results">
                 <h3>Timeline results</h3>
-                <p class="muted">Ranges show body damage per normal hit. Overdrive counts assume eligible hits land. Quick Cooldown costs are estimates.</p>
+                <p class="muted">Ranges show body damage per normal hit. Resource gains and Overdrive counts assume eligible hits land. Each Aux Energy unit restores @(Scenario.Skell ? "0.5 seconds" : "1 second") of cooldown. Costs round up.</p>
                 <div class="table-scroll">
                     <table>
                         <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Damage / hit</th><th scope="col">Hit chance</th>
-                            <th scope="col">@(Scenario.Skell ? "GP" : "TP")</th><th scope="col">@(Scenario.Skell ? "Fuel" : "OD count")</th><th scope="col">Aux s</th></tr></thead>
+                            <th scope="col">@(Scenario.Skell ? "GP" : "TP")</th><th scope="col">@(Scenario.Skell ? "Fuel" : "OD count")</th><th scope="col">Aux Energy</th></tr></thead>
                         <tbody>
                             @foreach (var row in results)
                             {

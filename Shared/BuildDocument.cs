@@ -157,11 +157,18 @@ public sealed class BuildPlanner(Catalog catalog)
         {
             throw new ArgumentException("This item does not fit the selected slot.", nameof(id));
         }
-        build.Gear[slot] = NewGear(gear);
+        if (build.Gear.GetValueOrDefault(slot)?.Id != id)
+        {
+            build.Gear[slot] = NewGear(gear);
+        }
     }
 
     public void FitFrame(BuildDocument build, int? frameId)
     {
+        if (frameId == build.FrameId)
+        {
+            return;
+        }
         var frame = frameId is null ? null : catalog.FrameById[frameId.Value];
         build.FrameId = frameId;
         build.FrameAugments = new string?[frame?.Sockets ?? 0];
@@ -203,15 +210,19 @@ public sealed class BuildPlanner(Catalog catalog)
         build.FrameAugments = RepairAugments(build.FrameAugments, AugmentSlot.Frame, frame?.Sockets ?? 0);
         foreach ((GearSlot slot, EquippedGear equipment) in build.Gear.ToArray())
         {
-            var item = equipment is null ? null : catalog.GearById.GetValueOrDefault(equipment.Id);
+            var item = equipment?.Id is string gearId ? catalog.GearById.GetValueOrDefault(gearId) : null;
             if (item is null || !FitsExisting(slot, item, frame))
             {
                 build.Gear.Remove(slot);
                 continue;
             }
 
-            var traits = equipment!.Traits?.Take(3).Select(id =>
-                catalog.AugmentById.ContainsKey(TraitKey(item, id)) ? id : 0).ToArray();
+            var traits = equipment!.Traits;
+            if (traits is not null)
+            {
+                Array.Resize(ref traits, 3);
+                traits = traits.Select(id => catalog.AugmentById.ContainsKey(TraitKey(item, id)) ? id : 0).ToArray();
+            }
             build.Gear[slot] = equipment with
             {
                 Augments = RepairAugments(equipment.Augments, item.AugmentSlot,
