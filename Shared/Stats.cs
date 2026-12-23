@@ -9,6 +9,7 @@ public enum Stat
 public sealed record StatValue(Stat Stat, int Base, int Equipment, int Flat, int Percent, int Total);
 public sealed record StatSheet(IReadOnlyDictionary<Stat, StatValue> Values, IReadOnlyList<string> Unmodeled)
 {
+    internal bool HasUnresolvedDamageEffects { get; init; }
     public int this[Stat stat] => Values[stat].Total;
 }
 
@@ -98,6 +99,7 @@ public sealed class StatCalculator(Catalog catalog)
         var flat = new int[basis.Length];
         var percent = new int[basis.Length];
         var bonuses = new Dictionary<(bool Skill, int Type, int Stat), (int Amount, int Cap)>();
+        bool unresolvedDamage = false;
         var unmodeled = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         basis[(int)Stat.Resource] = 3000;
 
@@ -192,7 +194,7 @@ public sealed class StatCalculator(Catalog catalog)
             }
             return new StatValue(stat, basis[i], equipment[i], flat[i], percent[i], total);
         });
-        return new StatSheet(values, unmodeled.ToArray());
+        return new StatSheet(values, unmodeled.ToArray()) { HasUnresolvedDamageEffects = unresolvedDamage };
 
         void Apply(int id, string name, bool ground, bool skill = false)
         {
@@ -215,6 +217,7 @@ public sealed class StatCalculator(Catalog catalog)
             if (coverage != EffectCoverage.StatSheet)
             {
                 unmodeled.Add(name);
+                unresolvedDamage |= CombatCalculator.MayAffectDamage(effect);
                 return;
             }
             report?.Invoke(name, coverage);

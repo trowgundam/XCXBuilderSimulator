@@ -128,6 +128,7 @@ public sealed class CombatCalculator(Catalog catalog)
         var modifiers = new List<DamageModifier>();
         var notes = new List<string>();
         var excluded = new SortedSet<string>(sheet.Unmodeled, StringComparer.OrdinalIgnoreCase);
+        bool unresolvedDamage = sheet.HasUnresolvedDamageEffects;
         bool groundMelee = art.Action is 1 or 2 or 13;
         bool groundMeleeAccuracy = art.Action is 1 or 2 or 12 or 13 or 17;
         bool melee = art.Skell
@@ -409,7 +410,7 @@ public sealed class CombatCalculator(Catalog catalog)
             expected = 0;
         }
         else if (hitChance is decimal probability && criticalChance is decimal criticalProbability &&
-                 excluded.Count == 0 && excludedStatuses.Length == 0)
+                 !unresolvedDamage && excludedStatuses.Length == 0)
         {
             expected = (MeanLandedDamage(damagePercent) * (1 - criticalProbability) +
                 MeanLandedDamage(criticalPercent) * criticalProbability) * count * probability;
@@ -475,11 +476,17 @@ public sealed class CombatCalculator(Catalog catalog)
             {
                 return;
             }
+            void Exclude()
+            {
+                excluded.Add(name);
+                unresolvedDamage |= MayAffectDamage(effect);
+            }
+
             if (!SupportsEffect(effect))
             {
                 if (fromArt && effect is not { Group: 5, Type: 47 })
                 {
-                    excluded.Add(name);
+                    Exclude();
                 }
                 return;
             }
@@ -487,7 +494,7 @@ public sealed class CombatCalculator(Catalog catalog)
             {
                 if (fromArt)
                 {
-                    excluded.Add(name);
+                    Exclude();
                 }
                 return;
             }
@@ -495,7 +502,7 @@ public sealed class CombatCalculator(Catalog catalog)
             // The predicate at 0x76498 compares it with the condition minus two.
             if (effect.Condition is >= 3 and <= 9 && (enemy?.Family is null or 0))
             {
-                excluded.Add(name);
+                Exclude();
                 return;
             }
             bool matches = effect.Condition switch
@@ -596,6 +603,19 @@ public sealed class CombatCalculator(Catalog catalog)
             }
         }
     }
+
+    // Keep exclusions visible even when they cannot change the outgoing
+    // damage roll. Unknown group/type pairs remain blocking by default.
+    internal static bool MayAffectDamage(EffectDefinition effect) => (effect.Group, effect.Type) switch
+    {
+        (4, 43 or 55 or 64 or 65 or 66 or 67 or 70 or 71 or 72 or 76) => false, // Part HP, detection, rewards, fuel
+        (5, 36 or 47 or 55 or 77) => false, // Appendage repair and resources
+        (7, 2 or 41 or 42 or 47 or 61 or 68 or 83 or 89 or 92 or 93 or 107 or 141) => false, // Incoming attacks
+        (8, 102) => false, // Barrier absorption
+        (10 or 11 or 16 or 17 or 19 or 20, 47) => false, // TP/GP, including Crush.GP
+        (10, 96) or (11 or 17, 36 or 55) or (12, 108) => false, // Party TP, appendage repair, fuel, GP protection
+        _ => true,
+    };
 
     internal static bool SupportsSkellGear(EffectDefinition effect) => IsSkellOpening(effect) ||
         effect is { Group: 5, Chance: 100 } && effect is

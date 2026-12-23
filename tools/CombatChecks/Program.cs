@@ -239,6 +239,33 @@ Check(28m, skellTimeline.Single(row => row.Label == "Overdrive end").Time, "Two 
 Check(0, skellTimeline.Single(row => row.Label == "Overdrive end").Resource, "Skell Overdrive ends by spending the listed GP");
 Check(true, skellTimeline[^1].Invalid, "An Art after the end requires fuel again");
 
+// The stock Ares 90 carries Crush.GP IX on Vajra. A body hit cannot
+// destroy an appendage, and its GP reward does not modify cannon damage.
+var cannonBuild = new BuildDocument();
+planner.FitFrame(cannonBuild, 251);
+cannonBuild.Scenario = new CombatScenario
+{
+    Skell = true, EnemyId = 3282, EnemyLevel = 99, Position = AttackPosition.Rear, Elevation = AttackElevation.Above,
+    AllowSkellQuickCooldown = true, AuxEnergy = 240,
+    Steps = [new(0, TimelineAction.Art, "sa:154", GearSlot.ShoulderLeft),
+             new(3, TimelineAction.Art, "sa:154", GearSlot.ShoulderLeft, QuickCooldown: true)],
+};
+var cannon = calculator.AvailableArts(cannonBuild).Single(a => a.Art.Id == "sa:154");
+var cannonEstimate = calculator.Estimate(cannonBuild, cannon, []);
+Check(true, cannonEstimate.Detail!.Contains("Crush.GP IX"), "Unmodeled GP reward stays in calculation notes");
+Check(true, cannonEstimate.Expected > 0, "Appendage GP reward does not suppress standalone damage");
+var cannonOpening = calculator.EstimateOpening(cannonBuild, cannon, []);
+var cannonEvents = calculator.Run(cannonBuild);
+var cannonTotals = TimelineSummary.From(cannonEvents);
+Check(6, cannonEvents.Count(e => e.Damage is not null), "Two cannon casts include six impacts");
+Check(cannonOpening.Expected + cannonEstimate.Expected, cannonTotals.Damage, "Opening plus regular expected damage");
+Check(true, cannonTotals.Dps > 0, "GP reward does not suppress timeline DPS");
+cannonBuild.FrameAugments[0] = "s:3022";
+Check(cannonEstimate.Expected, calculator.Estimate(cannonBuild, cannon, []).Expected, "Vehicle defense leaves outgoing damage intact");
+cannonBuild.FrameAugments[0] = "s:2036";
+Check(null, calculator.Estimate(cannonBuild, cannon, []).Expected, "Unresolved appendage attack bonus blocks expected damage");
+Check(null, TimelineSummary.From(calculator.Run(cannonBuild)).Dps, "Unresolved attack bonus blocks timeline DPS");
+
 var debuffs = new BuildDocument();
 planner.FitFrame(debuffs, 20);
 debuffs.Scenario.Skell = true;
