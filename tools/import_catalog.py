@@ -4,6 +4,7 @@
 import argparse
 import json
 import re
+from itertools import product
 from pathlib import Path
 
 from describe_effects import describe_effect
@@ -15,6 +16,8 @@ RESISTANCE_KEYS = ("RstPhysics", "RstBeam", "RstDM", "RstFire", "RstVolt", "RstG
 GROUND_ARMOR_SLOTS = ("Head", "Torso", "RightArm", "LeftArm", "Legs")
 SKELL_ARMOR_SLOTS = ("SkellHead", "SkellTorso", "SkellRightArm", "SkellLeftArm", "SkellLegs")
 TABLES = (
+    "DRP_ItemTable", "DRP_AffixTable", "DRP_AffixSlotTable", "DRP_GoldBoxTable", "DRP_SilverBoxTable",
+    *(f"DRP_{kind}Table_{rank}" for kind in ("PcWpn", "PcArmor", "DlWpn", "DlArmor") for rank in ("Gold", "Silver")),
     "AMR_PcList", "AMR_DlList", "WPN_PcList", "WPN_DlList", "CHR_ClassInfo",
     "BTL_GrowParams", "BTL_ArtsList", "BTL_PcArtsInfo", "BTL_DlArtsList", "BTL_SkillClass",
     "BTL_BuffList", "BTL_BufEffList", "BTL_Enhance", "BTL_ItemSkill_inner",
@@ -71,6 +74,43 @@ def occupied_mounts(row):
     return [slot for suffix, slot in (("BackL", "BackLeft"), ("BackR", "BackRight"),
                                      ("SideL", "ShoulderLeft"), ("SideR", "ShoulderRight"))
             if row.get(f"Hanger({suffix})")]
+
+
+def trait_drops(tables):
+    # 0x855e0 calls 0x856d0 for gold and silver. Preserve the box and item
+    # row together: one equipment ID can occur in several distinct lotteries.
+    items = indexed(tables["DRP_ItemTable"])
+    counts = indexed(tables["DRP_AffixSlotTable"])
+    paths = {}
+    pools = {}
+    for rank, chances in (("Gold", ((100,), (100, 20), (100, 30, 10))),
+                          ("Silver", ((30,), (30, 10), (50, 30, 5)))):
+        sources = {v for row in tables[f"DRP_{rank}BoxTable"] for k, v in row.items()
+                   if k.startswith("Item_") and v and row[k.replace("Item_", "Lot_")]}
+        for kind in ("PcWpn", "PcArmor", "DlWpn", "DlArmor"):
+            sources.update(v for row in tables[f"DRP_{kind}Table_{rank}"] for k, v in row.items() if "[" in k and v)
+        for source in sorted(sources):
+            row = items[source]
+            normal, good = row["AffixLot"], row["AffixLotGood"]
+            if not normal:
+                continue
+            category = row["ItemType"]
+            prefix = "ga" if category <= 5 else "gw" if category <= 7 else "sa" if category <= 14 else "sw"
+            key = f"{prefix}:{row['ItemID']}"
+            count = counts[row["AffixNumLotG" if rank == "Gold" else "AffixNumLot"]]
+            # 0x873f0 counts independent successful rolls. The count selects
+            # one row of the good-pool probabilities at 0x17ed660.
+            rolls = [count[f"Lot_{i:02}"] for i in range(1, 5)]
+            for size in range(rolls.count(100), sum(p > 0 for p in rolls) + 1):
+                assert 1 <= size <= 3 and good
+                choices = [(good,) if chance == 100 else (normal, good) for chance in chances[size - 1]]
+                paths.setdefault(key, set()).update(product(*choices))
+    used = {pool for options in paths.values() for path in options for pool in path}
+    for row in tables["DRP_AffixTable"]:
+        if row["$id"] in used:
+            pools[row["$id"]] = [row[f"AffixID_{i:02}"] for i in range(1, 11)
+                                 if row[f"Lot_{i:02}"] and row[f"AffixID_{i:02}"]]
+    return pools, {key: sorted(options) for key, options in paths.items()}
 
 
 def equipment(tables):
@@ -139,7 +179,7 @@ def arts(tables, english):
                 description=labels["descriptions"].get(row["Caption"], []),
                 cooldownBonuses=[dict(type=b["Type"], stage=b["Pt"], percent=b["Param"]) for b in
                                  (cooldown.get(row.get(f"DrBonus[{i}]", 0)) for i in range(2)) if b],
-                artNumber=row["ArtsNo"],
+                artNumber=row["ArtsNo"], lastBuffOnly=bool(row["Flag(LastBuff)"]),
                 attackStatDivisor=1 if row["ArtsNo"] else max(1, row["ShotNum"]),
                 ranks=[dict(power=info["DmgMgn"], cooldown=info["RecastFrm"],
                             effectId=info["Enhance"], buffTier=info["BuffLv"])] if skell else
@@ -167,7 +207,8 @@ def augments(tables):
                 flags = categories.get(id_, ())
                 result.append(dict(id=f"{group[0].lower()}:{id_}", name=name,
                                    slot=next(iter(flags)) if len(flags) == 1 else "Unknown",
-                                   effectId=row["enhanceID"]))
+                                   effectId=row["enhanceID"],
+                                   canUpgrade=bool(row["materialMA[0]"] and row["mctMA[0]"])))
     return result
 
 
@@ -257,6 +298,7 @@ def build_catalog(tables, english, appendages):
             return " ".join(caption.split())
         return describe_effect(row, descriptions, voice_names, row["$id"] in skell_effects)
 
+    pools, drops = trait_drops(tables)
     base = tables["BTL_GrowParams"][0]
     rows = dict(
         version="Definitive Edition 2.0.0",
@@ -271,7 +313,7 @@ def build_catalog(tables, english, appendages):
         skills=[dict(id=r["$id"], name=skill_names[r["Name"]], classId=r["OpenClass"],
                      acquiredRank=r["LearnClassLv"], effects=array(r, "Enhance", 5))
                 for r in tables["BTL_SkillClass"] if r["Name"] in skill_names and r["Enhance[0]"]],
-        augments=augments(tables),
+        augments=augments(tables), traitPools=pools, traitDrops=drops,
         effects=[dict(id=r["$id"], group=r["enhanceType"], type=r["type"], condition=r["condition"],
                       target=r["target"], chance=r["ratio"], amount=r["param1"], extra=r["param2"],
                       cap=r["maxi"], drawnWeaponOnly=bool(r["flag(OnHans)"]), description=effect_description(r))
@@ -308,7 +350,8 @@ def build_catalog(tables, english, appendages):
         part_file = str(resource.get("Parts", "")).lower()
         rows["enemies"].append(dict(
             id=r["$id"], name=name, minimumLevel=r["LvMin"], maximumLevel=r["LvMax"],
-            tyrant=bool(r["Flag(Named)"]), genus=resource.get("TypeGenus", 0), defense=param["Def"],
+            tyrant=bool(r["Flag(Named)"]), genus=resource.get("TypeGenus", 0),
+            family=resource.get("TypeFamily", 0), defense=param["Def"],
             resistances=values(param, RESISTANCE_KEYS),
             growth=values(param, tuple(f"{key}Rev" for key in STAT_KEYS)),
             revision=r["ParamRev"], parts=appendages.get(part_file, []),

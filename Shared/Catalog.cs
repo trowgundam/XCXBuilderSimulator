@@ -31,6 +31,7 @@ public sealed record ArtDefinition(string Id, string Name, bool Skell, int Weapo
     int Shots, int Tp, int TpGain, double MotionValue, ArtRank[] Ranks, string? Target = null, string[]? Description = null)
 {
     public CooldownBonus[] CooldownBonuses { get; init; } = [];
+    [JsonInclude] internal bool LastBuffOnly { get; init; }
     public int ArtNumber { get; init; }
     public int AttackStatDivisor { get; init; } = 1;
 }
@@ -70,7 +71,10 @@ public enum SkellOverdriveEffectKind
 }
 public sealed record SkellOverdriveEffect(SkellOverdriveEffectKind Kind, int Amount);
 public sealed record SkellOverdrivePhase(int Seconds, int Chance);
-public sealed record AugmentDefinition(string Id, string Name, AugmentSlot Slot, int EffectId);
+public sealed record AugmentDefinition(string Id, string Name, AugmentSlot Slot, int EffectId)
+{
+    [JsonInclude] internal bool CanUpgrade { get; init; }
+}
 public sealed record EffectDefinition(int Id, int Group, int Type, int Condition, int Target, int Chance,
     int Amount, int Extra, int Cap, string? Description = null)
 {
@@ -89,7 +93,10 @@ public sealed record SoulVoiceDefinition(int Id, string Name, SoulVoiceOption[] 
 public sealed record WeatherEffect(int Status, int GroundTier, int SkellTier, int EnemyTier);
 public sealed record WeatherDefinition(int Id, string Name, WeatherEffect[] Effects);
 public sealed record EnemyDefinition(int Id, string Name, int MinimumLevel, int MaximumLevel, bool Tyrant, int Genus,
-    int Defense, int[] Resistances, int[] Growth, int Revision, EnemyPart[] Parts);
+    int Defense, int[] Resistances, int[] Growth, int Revision, EnemyPart[] Parts)
+{
+    [JsonInclude] internal int Family { get; init; }
+}
 
 public sealed class Catalog
 {
@@ -102,6 +109,8 @@ public sealed class Catalog
     public required ArtDefinition[] Arts { get; init; }
     public required GearDefinition[] Equipment { get; init; }
     public required FrameDefinition[] Frames { get; init; }
+    [JsonInclude] internal Dictionary<int, int[]> TraitPools { get; init; } = [];
+    [JsonInclude] internal Dictionary<string, int[][]> TraitDrops { get; init; } = [];
     public required AugmentDefinition[] Augments { get; init; }
     public required EffectDefinition[] Effects { get; init; }
     public required StatusDefinition[] Statuses { get; init; }

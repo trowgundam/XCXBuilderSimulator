@@ -1,0 +1,117 @@
+@{
+    var traits = Equipped.Traits ?? Gear.Traits;
+    bool hasTraits = traits.Any(id => id != 0);
+}
+@if (hasTraits || rules.HasDrops)
+{
+    <div class="inspection-group">
+        <h3 class="trait-heading">Battle traits
+            @if (hasTraits && Gear.UpgradeBudget > 0)
+            {
+                <span role="status">@rules.Remaining(Equipped) / @Gear.UpgradeBudget left</span>
+            }
+        </h3>
+        @if (!editing)
+        {
+            <ul class="trait-list">
+                @for (int i = 0; i < traits.Length; i++)
+                {
+                    int index = i;
+                    if (Trait(traits[index]) is not { } trait) continue;
+                    <li>
+                        <div>
+                            <strong>@trait.Name</strong>
+                            <small>@Labels.Effect(Catalog.EffectById.GetValueOrDefault(trait.EffectId))</small>
+                        </div>
+                        @if (Gear.UpgradeBudget > 0 && (trait.CanUpgrade || rules.CanChange(Equipped, index, -1)))
+                        {
+                            <div class="trait-controls">
+                                <button type="button" class="button" aria-label="Decrease @trait.Name"
+                                        disabled="@(!rules.CanChange(Equipped, index, -1))" @onclick="() => Change(index, -1)">−</button>
+                                <button type="button" class="button" aria-label="Upgrade @trait.Name"
+                                        disabled="@(!rules.CanChange(Equipped, index, 1))" @onclick="() => Change(index, 1)">+</button>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (rules.HasDrops)
+        {
+            <div class="trait-drop">
+                @if (editing)
+                {
+                    @for (int i = 0; i < 3; i++)
+                    {
+                        int index = i;
+                        var options = rules.Next(draft[..i]).OrderBy(id => Trait(id)?.Name).ToArray();
+                        if (options.Length == 0) break;
+                        <select aria-label="Original drop trait @(i + 1)" value="@draft.ElementAtOrDefault(i)"
+                                @onchange="args => Choose(index, args)">
+                            <option value="0">@(rules.IsRoll(draft[..i]) ? "None" : $"Choose trait {i + 1}")</option>
+                            @foreach (int id in options)
+                            {
+                                <option value="@id">@Trait(id)?.Name</option>
+                            }
+                        </select>
+                        if (i >= draft.Length) break;
+                    }
+                    @if (rules.Remaining(Equipped) < Gear.UpgradeBudget)
+                    {
+                        <small>Changing the drop resets its upgrades.</small>
+                    }
+                    <div class="trait-controls">
+                        <button type="button" class="button primary" disabled="@(!rules.IsRoll(draft) || draft.SequenceEqual(Equipped.RolledTraits ?? []))"
+                                @onclick="() => Apply(rules.SetRoll(Equipped, draft))">Use drop</button>
+                        @if (Equipped.RolledTraits is not null)
+                        {
+                            <button type="button" class="button" @onclick="Reset">@(Gear.Traits.Any(id => id != 0) ? "Use stock" : "Clear")</button>
+                        }
+                        <button type="button" class="button" @onclick="() => editing = false">Cancel</button>
+                    </div>
+                }
+                else
+                {
+                    <button type="button" class="button" @onclick="Edit">@(Equipped.RolledTraits is null ? "Choose drop traits" : "Change drop")</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Catalog Catalog { get; set; } = default!;
+    [Parameter, EditorRequired] public GearDefinition Gear { get; set; } = default!;
+    [Parameter, EditorRequired] public EquippedGear Equipped { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<EquippedGear> Changed { get; set; }
+
+    private BattleTraits rules = default!;
+    private bool editing;
+    private int[] draft = [];
+
+    protected override void OnParametersSet() => rules = new(Catalog, Gear);
+
+    private AugmentDefinition? Trait(int id) => Catalog.AugmentById.GetValueOrDefault(BuildPlanner.TraitKey(Gear, id));
+
+    private Task Change(int index, int delta) => Apply(rules.Change(Equipped, index, delta));
+
+    private void Edit()
+    {
+        draft = Equipped.RolledTraits ?? [];
+        editing = true;
+    }
+
+    private void Choose(int index, ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out int id))
+            draft = id == 0 ? draft[..index] : [.. draft[..index], id];
+    }
+
+    private Task Reset() => Apply(Equipped with { RolledTraits = null, Traits = null });
+
+    private Task Apply(EquippedGear item)
+    {
+        editing = false;
+        return Changed.InvokeAsync(item);
+    }
+}

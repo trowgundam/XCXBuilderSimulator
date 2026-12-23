@@ -9,6 +9,7 @@ public enum Stat
 public sealed record StatValue(Stat Stat, int Base, int Equipment, int Flat, int Percent, int Total);
 public sealed record StatSheet(IReadOnlyDictionary<Stat, StatValue> Values, IReadOnlyList<string> Unmodeled)
 {
+    internal bool HasUnresolvedDamageEffects { get; init; }
     public int this[Stat stat] => Values[stat].Total;
 }
 
@@ -32,6 +33,38 @@ public sealed class StatCalculator(Catalog catalog)
 
     public static EffectCoverage Coverage(EffectDefinition effect)
     {
+        if (effect is { Condition: 1, Target: 0 or 1, Chance: 100, DrawnWeaponOnly: false })
+        {
+            if (effect is { Group: 10, Type: 34 or 47 or 49 or 50 or 96 })
+            {
+                return EffectCoverage.GroundCombat;
+            }
+            if (effect is { Group: 11, Type: 34 or 55 } or { Group: 4, Type: 111 })
+            {
+                return EffectCoverage.EquippedWeapon;
+            }
+        }
+        if (effect is { Target: 1, Chance: 100, DrawnWeaponOnly: false } &&
+            effect is { Group: 5, Type: 49, Condition: 113 or 114 } or
+                { Group: 17, Type: 34, Condition: 89 or 115 } or { Group: 17, Type: 35, Condition: 71 } or
+                { Group: 17, Type: 48, Condition: 68 or 69 })
+        {
+            return EffectCoverage.GroundCombat;
+        }
+        if (effect is { Group: 17, Type: 47, Target: 1, Chance: 100, DrawnWeaponOnly: false })
+        {
+            return effect.Condition switch
+            {
+                71 => EffectCoverage.EquippedWeapon,
+                108 => EffectCoverage.GroundCombat,
+                _ => EffectCoverage.Unmodeled,
+            };
+        }
+        if (effect is { Group: 5, Chance: 100, DrawnWeaponOnly: false } && effect is
+            { Type: 79, Condition: 1 or 55 or 103 } or { Type: 81, Condition: 1 } or { Type: 110, Condition: 80 })
+        {
+            return EffectCoverage.GroundCombat;
+        }
         if (CombatCalculator.SupportsEffect(effect))
         {
             return EffectCoverage.GroundCombat;
@@ -40,9 +73,13 @@ public sealed class StatCalculator(Catalog catalog)
         {
             return EffectCoverage.Unmodeled;
         }
-        if (effect.Type is >= 6 and <= 10)
+        if (effect.Type is >= 6 and <= 10 or 12 or 18 or 76)
         {
             return EffectCoverage.EquippedWeapon;
+        }
+        if (effect.Type == 45 && effect.Target == 1 && effect.Chance == 100 && !effect.DrawnWeaponOnly)
+        {
+            return EffectCoverage.GroundCombat;
         }
         if (effect.Target != 1 || effect.Chance != 100 || effect.DrawnWeaponOnly)
         {
@@ -53,13 +90,16 @@ public sealed class StatCalculator(Catalog catalog)
             ? EffectCoverage.StatSheet : EffectCoverage.Unmodeled;
     }
 
-    public StatSheet Calculate(BuildDocument build, bool skell)
+    public StatSheet Calculate(BuildDocument build, bool skell) => Calculate(build, skell, null);
+
+    internal StatSheet Calculate(BuildDocument build, bool skell, Action<string, EffectCoverage>? report)
     {
         var basis = new int[Enum.GetValues<Stat>().Length];
         var equipment = new int[basis.Length];
         var flat = new int[basis.Length];
         var percent = new int[basis.Length];
         var bonuses = new Dictionary<(bool Skill, int Type, int Stat), (int Amount, int Cap)>();
+        bool unresolvedDamage = false;
         var unmodeled = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         basis[(int)Stat.Resource] = 3000;
 
@@ -154,7 +194,7 @@ public sealed class StatCalculator(Catalog catalog)
             }
             return new StatValue(stat, basis[i], equipment[i], flat[i], percent[i], total);
         });
-        return new StatSheet(values, unmodeled.ToArray());
+        return new StatSheet(values, unmodeled.ToArray()) { HasUnresolvedDamageEffects = unresolvedDamage };
 
         void Apply(int id, string name, bool ground, bool skill = false)
         {
@@ -168,15 +208,19 @@ public sealed class StatCalculator(Catalog catalog)
                 return;
             }
             var coverage = Coverage(effect);
-            if (coverage == EffectCoverage.EquippedWeapon || !skell && coverage == EffectCoverage.GroundCombat)
+            if (coverage == EffectCoverage.EquippedWeapon || coverage == EffectCoverage.GroundCombat &&
+                (!skell || CombatCalculator.SupportsSkellGear(effect)))
             {
+                report?.Invoke(name, coverage);
                 return;
             }
             if (coverage != EffectCoverage.StatSheet)
             {
                 unmodeled.Add(name);
+                unresolvedDamage |= CombatCalculator.MayAffectDamage(effect);
                 return;
             }
+            report?.Invoke(name, coverage);
             var key = (skill, effect.Type, effect.Amount);
             if (!bonuses.TryGetValue(key, out var existing))
             {
@@ -209,6 +253,19 @@ public sealed class StatCalculator(Catalog catalog)
         return result;
     }
 
+    // 0x1db8b0 combines additive parameters before the weapon or cast calculation.
+    // Callers keep skills separate and restrict mounted effects to the selected weapon.
+    internal static IEnumerable<EffectDefinition> MergeGearBonuses(IEnumerable<EffectDefinition> effects) =>
+        effects.GroupBy(e => (e.Group, e.Type, e.Condition)).Select(group =>
+        {
+            var first = group.First();
+            return first.Cap == 0 ? first : first with { Amount = Math.Min(first.Cap, group.Sum(e => e.Amount)) };
+        });
+
+    internal IEnumerable<EffectDefinition> MountedBonuses(GearDefinition gear, EquippedGear selected) =>
+        MergeGearBonuses(GearEffects(gear, selected).Select(a => catalog.EffectById[a.EffectId])
+            .Where(e => e is { Group: 4, Condition: 1, Type: >= 6 and <= 10 or 12 or 18 or 76 }));
+
     public WeaponStats Weapon(BuildDocument build, GearSlot slot)
     {
         var gear = planner.GetGear(build, slot);
@@ -220,19 +277,15 @@ public sealed class StatCalculator(Catalog catalog)
         int power = gear.Damage;
         int stability = gear.Stability;
         int magazine = gear.Magazine;
-        foreach (var augment in GearEffects(gear, build.Gear[slot]))
+        foreach (var effect in MountedBonuses(gear, build.Gear[slot]))
         {
-            var effect = catalog.EffectById[augment.EffectId];
-            if (Coverage(effect) != EffectCoverage.EquippedWeapon)
-            {
-                continue;
-            }
             switch (effect.Type)
             {
                 case 6: power += (int)(power * (effect.Amount * 0.01f)); break;
                 case 7: stability -= effect.Amount; break;
                 case 8: stability += effect.Amount; break;
-                case 9 or 10: magazine += effect.Amount; break;
+                case 9 or 10: magazine = (byte)(magazine + effect.Amount); break;
+                case 12 when slot == GearSlot.Ranged: magazine = Math.Min(255, magazine + effect.Amount); break;
             }
         }
         return new WeaponStats(power, Math.Max(0, stability), gear.Accuracy) { Magazine = magazine };

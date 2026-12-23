@@ -9,7 +9,7 @@
             </label>
             <div class="target-selector">
                 <div>
-                    <span class="section-label">Enemy</span>
+                    <span class="section-label">@(Family(Enemy) ?? "Enemy")</span>
                     <h3>@(Enemy?.Name ?? "Custom target")</h3>
                 </div>
                 <button type="button" class="button" @onclick="SelectTarget">Choose enemy</button>
@@ -33,15 +33,15 @@
                 </div>
                 <dl class="target-stats">
                     <div><dt>HP</dt><dd>@statCalculator.EnemyStat(target, Scenario.EnemyLevel, Stat.Hp).ToString("N0")</dd></div>
-                    <div><dt>Evasion</dt><dd>@statCalculator.EnemyStat(target, Scenario.EnemyLevel, Stat.Evasion)</dd></div>
-                    <div><dt>Defense</dt><dd>@target.Defense</dd></div>
+                    <div><dt>Evasion</dt><dd>@(Scenario.CustomEvasion ?? statCalculator.EnemyStat(target, Scenario.EnemyLevel, Stat.Evasion))</dd></div>
+                    <div><dt>Defense</dt><dd>@(Scenario.CustomDefense ?? target.Defense)</dd></div>
                 </dl>
                 @if (Part is { } selectedPart)
                 {
                     <p class="estimate-note">
                         @selectedPart.Name
                         @if (selectedPart.HpPercent is int hp) { <span> · @hp% of enemy HP</span> }
-                        @if (selectedPart.Multiplier is decimal multiplier) { <span> · ×@multiplier damage</span> }
+                        @if ((Scenario.AppendageHardness ?? selectedPart.Multiplier) is decimal multiplier) { <span> · ×@multiplier damage</span> }
                     </p>
                 }
             }
@@ -59,7 +59,11 @@
             </div>
 
             <details class="overrides" open="@(Enemy is null || Scenario.Appendage is not null)">
-                <summary>@(Enemy is null ? "Custom target stats" : "Override target stats")</summary>
+                <summary>@(Enemy is null ? "Custom target stats" : "Override target stats")@(HasOverrides ? " · Active" : "")</summary>
+                @if (HasOverrides)
+                {
+                    <button type="button" class="button" @onclick="ClearOverrides">Clear overrides</button>
+                }
                 <div class="field-grid">
                     <label>Evasion
                         <input type="number" min="0" max="10000" placeholder="@(Enemy is null ? "Unknown" : "Catalog")"
@@ -175,13 +179,28 @@
                 }
             </div>
             var attackChoice = Attacks.FirstOrDefault(attack => Key(attack) == selectedAttack) ?? Attacks[0];
-            var estimate = calculator.Estimate(Build, attackChoice, calculator.StartingStatuses(Scenario), stage,
+            var statuses = calculator.StartingStatuses(Scenario);
+            var estimate = calculator.Estimate(Build, attackChoice, statuses, stage,
                 Scenario.Skell ? 0 : Scenario.EstimateOverdriveCount, skellOverdrive: Scenario.EstimateSkellOverdrive);
             <dl class="estimate-values">
                 <div><dt>Body damage per normal hit</dt><dd data-testid="damage-range">@Range(estimate)</dd></div>
                 @if (estimate.CriticalMinimum is int criticalMin && estimate.CriticalMaximum is int criticalMax)
                 {
                     <div><dt>Body damage per critical hit</dt><dd>@criticalMin.ToString("N0")–@criticalMax.ToString("N0")</dd></div>
+                }
+                @if (hasOpeningDamage && estimate.Minimum.HasValue)
+                {
+                    var opening = calculator.EstimateOpening(Build, attackChoice, statuses, stage, Scenario.EstimateSkellOverdrive);
+                    <div>
+                        <dt>Opening damage per normal hit</dt>
+                        <dd data-testid="opening-range">@Range(opening)</dd>
+                        @if (opening.Hits > 1) { <small>All @opening.Hits hits · @TotalRange(opening.Minimum, opening.Maximum, opening.Hits)</small> }
+                    </div>
+                    <div>
+                        <dt>Opening damage per critical hit</dt>
+                        <dd>@(opening.CriticalMinimum?.ToString("N0"))–@(opening.CriticalMaximum?.ToString("N0"))</dd>
+                        @if (opening.Hits > 1) { <small>All @opening.Hits hits · @TotalRange(opening.CriticalMinimum, opening.CriticalMaximum, opening.Hits)</small> }
+                    </div>
                 }
                 @if (estimate.PreventsAppendageDamage)
                 {
@@ -206,7 +225,14 @@
             }
             @if (estimate.Detail is not null)
             {
-                <p class="estimate-note">@estimate.Detail</p>
+                @if (estimate.Minimum is null)
+                {
+                    <p class="estimate-note">@estimate.Detail</p>
+                }
+                else
+                {
+                    <details class="overrides"><summary>Calculation notes</summary><p>@estimate.Detail</p></details>
+                }
             }
         }
     </div>
@@ -223,7 +249,7 @@
                 <input type="number" min="0" max="50000" value="@Scenario.StartingResource"
                        @onchange="args => Override(args, value => Scenario.StartingResource = value ?? 0, 0, 50000)" />
             </label>
-            <label>Aux Energy seconds
+            <label>Aux Energy units
                 <input type="number" min="0" max="240" step="1" value="@Scenario.AuxEnergy" @onchange="ChangeAux" />
             </label>
             @if (Scenario.Skell)
@@ -232,10 +258,14 @@
                     <input type="number" min="0" max="500000" placeholder="Frame capacity" value="@Scenario.StartingFuel"
                            @onchange="args => Override(args, value => Scenario.StartingFuel = value, 0, 500000)" />
                 </label>
+                @if (hasOpeningDamage)
+                {
+                    <label class="check-field"><input type="checkbox" @bind="Scenario.OpeningAttack" @bind:after="Notify" /> Opening attack</label>
+                }
                 <label class="check-field"><input type="checkbox" @bind="Scenario.AllowSkellQuickCooldown" @bind:after="Notify" /> Skell Quick Cooldown</label>
             }
         </div>
-        <div class="timeline-actions">
+        <fieldset class="timeline-actions" disabled="@(Scenario.Steps.Count >= 500)">
             <button class="button" type="button" disabled="@(Attacks.Length == 0)" @onclick="SelectTimelineArt">Add Art</button>
             <button class="button" type="button" @onclick="() => SelectStatus(CombatSide.Player, true)">Add effect</button>
             <button class="button" type="button" @onclick="() => AddStep(TimelineAction.Overdrive)">Add Overdrive</button>
@@ -247,7 +277,7 @@
             {
                 <button class="button" type="button" @onclick="() => AddStep(TimelineAction.SwitchWeapon)">Add weapon switch</button>
             }
-        </div>
+        </fieldset>
 
         @if (Scenario.Steps.Count == 0)
         {
@@ -256,27 +286,36 @@
         else
         {
             <div class="timeline-steps">
-                @foreach (var (step, index) in Scenario.Steps.Select((step, index) => (step, index)))
+                @{ int position = 0; }
+                @foreach (var (step, index) in Scenario.Steps.Select((step, index) => (step, index)).OrderBy(pair => pair.step.Time))
                 {
+                    position++;
                     <div class="timeline-step">
                         <label class="time-field">Time (s)
-                            <input type="number" min="0" max="3600" step="0.1" aria-label="Time for step @(index + 1)" value="@step.Time"
+                            <input type="number" min="0" max="3600" step="0.1" aria-label="Time for step @position" value="@step.Time"
                                    @onchange="args => EditTime(index, args)" />
                         </label>
                         <div class="timeline-step-name">
                             <strong>@StepName(step)</strong>
                             @if (step.Action == TimelineAction.Art)
                             {
-                                <label class="inline-check"><input type="checkbox" checked="@step.QuickCooldown"
-                                    @onchange="args => EditStep(index, step with { QuickCooldown = (bool)args.Value! })" /> Quick Cooldown</label>
-                                <label class="inline-check"><input type="checkbox" checked="@step.AssumeDebuffLands"
-                                    @onchange="args => EditStep(index, step with { AssumeDebuffLands = (bool)args.Value! })" /> Assume debuff lands</label>
+                                @if (!Scenario.Skell || Scenario.AllowSkellQuickCooldown)
+                                {
+                                    <label class="inline-check"><input type="checkbox" checked="@step.QuickCooldown"
+                                        @onchange="args => EditStep(index, step with { QuickCooldown = (bool)args.Value! })" /> Quick Cooldown</label>
+                                }
+                                @if (step.Art is string artId && Catalog.ArtById.GetValueOrDefault(artId) is { } art &&
+                                    Catalog.StatusById.GetValueOrDefault(art.BuffId)?.Kind == 1)
+                                {
+                                    <label class="inline-check"><input type="checkbox" checked="@step.AssumeDebuffLands"
+                                        @onchange="args => EditStep(index, step with { AssumeDebuffLands = (bool)args.Value! })" /> Assume debuff lands</label>
+                                }
                             }
                         </div>
                         <div class="step-parameters">
                             @if (step.Action is TimelineAction.ApplyStatus or TimelineAction.ClearStatus)
                             {
-                                <select aria-label="Effect target for step @(index + 1)" value="@step.Side" @onchange="args => SetSide(index, args)">
+                                <select aria-label="Effect target for step @position" value="@step.Side" @onchange="args => SetSide(index, args)">
                                     <option value="Player">Player</option><option value="Target">Target</option>
                                 </select>
                                 <select aria-label="Apply or remove effect" value="@step.Action" @onchange="args => SetStatusAction(index, args)">
@@ -284,12 +323,12 @@
                                 </select>
                                 @if (step.Action == TimelineAction.ApplyStatus)
                                 {
-                                    <select aria-label="Effect tier for step @(index + 1)" value="@step.Tier"
+                                    <select aria-label="Effect tier for step @position" value="@step.Tier"
                                             @onchange="args => EditStep(index, step with { Tier = int.Parse(args.Value!.ToString()!) })">
                                         @for (int i = 1; i <= 6; i++) { <option value="@i">Tier @i</option> }
                                     </select>
                                     <input type="number" min="0.1" max="3600" step="0.1" placeholder="Game duration"
-                                           aria-label="Duration in seconds for step @(index + 1)" value="@step.Duration"
+                                           aria-label="Duration in seconds for step @position" value="@step.Duration"
                                            @onchange="args => EditDuration(index, args)" />
                                 }
                             }
@@ -300,7 +339,13 @@
                                 </select>
                             }
                         </div>
-                        <button class="button icon-button" type="button" aria-label="Remove step @(index + 1)" @onclick="() => RemoveStep(index)">×</button>
+                        <div class="step-buttons">
+                            <button class="button icon-button" type="button" aria-label="Duplicate step @position" title="Duplicate step"
+                                    disabled="@(Scenario.Steps.Count >= 500)" @onclick="() => DuplicateStep(index)">
+                                <UiIcon Kind="IconKind.Copy" />
+                            </button>
+                            <button class="button icon-button" type="button" aria-label="Remove step @position" @onclick="() => RemoveStep(index)">×</button>
+                        </div>
                     </div>
                 }
             </div>
@@ -310,18 +355,41 @@
         {
             <div class="timeline-results">
                 <h3>Timeline results</h3>
-                <p class="muted">Ranges show body damage per normal hit. Overdrive counts assume eligible hits land. Quick Cooldown costs are estimates.</p>
+                @{ var summary = TimelineSummary.From(results); }
+                <div class="rotation-summary">
+                    <strong>@summary.Seconds.ToString("0.##") s</strong>
+                    <span>@(summary.Damage?.ToString("N0") ?? "—") expected damage</span>
+                    <span>@(summary.Dps?.ToString("N1") ?? "—") DPS</span>
+                    @if (summary.Invalid > 0) { <span class="negative">@summary.Invalid invalid</span> }
+                </div>
+                <details class="overrides">
+                    <summary>Results and calculation notes</summary>
+                    @if (results.LastOrDefault() is { } end)
+                    {
+                        <p>Final @end.Resource @(Scenario.Skell ? "GP" : "TP") · @end.AuxEnergy.ToString("0.#") Aux Energy ·
+                            @(Scenario.Skell ? $"{end.Fuel} fuel" : $"Peak Overdrive {results.Max(row => row.OverdriveCount)}")</p>
+                    }
+                    @if (hasOpeningDamage && Scenario.OpeningAttack)
+                    {
+                        <p>Opening attack assumes every hit of the first valid damaging Art receives Draw.OPENING-DMG.</p>
+                    }
+                    <p>DPS runs from zero through the last event. Missing expected damage, including snapshot ticks, leaves totals blank. Invalid actions are skipped.</p>
+                    <p class="muted">Ranges show body damage per normal hit. Resource gains and Overdrive counts assume eligible hits land. Each Aux Energy unit restores @(Scenario.Skell ? "0.5 seconds" : "1 second") of cooldown. Costs round up.</p>
+                    @foreach (var note in results.Select(row => row.Damage?.Detail).OfType<string>().Distinct())
+                    {
+                        <p>@note</p>
+                    }
+                </details>
                 <div class="table-scroll">
                     <table>
                         <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Damage / hit</th><th scope="col">Hit chance</th>
-                            <th scope="col">@(Scenario.Skell ? "GP" : "TP")</th><th scope="col">@(Scenario.Skell ? "Fuel" : "OD count")</th><th scope="col">Aux s</th></tr></thead>
+                            <th scope="col">@(Scenario.Skell ? "GP" : "TP")</th><th scope="col">@(Scenario.Skell ? "Fuel" : "OD count")</th><th scope="col">Aux Energy</th></tr></thead>
                         <tbody>
                             @foreach (var row in results)
                             {
                                 <tr class="@(row.Invalid ? "invalid-row" : "")">
                                     <td>@row.Time.ToString("0.00") s</td>
                                     <th scope="row"><strong>@row.Label</strong><small>@row.Detail</small>
-                                        @if (row.Damage?.Detail is string detail) { <small>@detail</small> }
                                         @if (row.Damage is { } damage && damage.Modifiers.Count > 0)
                                         {
                                             <details>
@@ -368,6 +436,7 @@
     private EnemyPart? Part => Enemy?.Parts.FirstOrDefault(part => part.Id == Scenario.Appendage);
     private CombatCalculator calculator = null!;
     private StatCalculator statCalculator = null!;
+    private bool hasOpeningDamage;
     private ArtAttack[] Attacks { get; set; } = [];
     private string? selectedAttack;
     private CooldownStage stage = CooldownStage.Primary;
@@ -384,6 +453,7 @@
 
     private void RefreshAttacks()
     {
+        hasOpeningDamage = calculator.HasOpeningDamage(Build);
         Attacks = calculator.AvailableArts(Build).ToArray();
         if (!Attacks.Any(attack => Key(attack) == selectedAttack))
         {
@@ -391,11 +461,33 @@
         }
     }
 
+    private bool HasOverrides => Scenario.CustomDefense.HasValue || Scenario.CustomEvasion.HasValue ||
+        Scenario.CustomResistance.HasValue || Scenario.AppendageHardness.HasValue;
+
+    private Task ClearOverrides()
+    {
+        ResetOverrides();
+        return Notify();
+    }
+
+    private void ResetOverrides()
+    {
+        Scenario.AppendageHardness = null;
+        Scenario.CustomEvasion = Scenario.CustomDefense = Scenario.CustomResistance = null;
+    }
+
+    private static string? Family(EnemyDefinition? enemy) => enemy?.Family switch
+    {
+        1 => "Theroid", 2 => "Insectoid", 3 => "Piscinoid", 4 => "Humanoid",
+        5 => "Mechanoid", 6 => "Chimeroid", 7 => "Ultrafauna", _ => null,
+    };
+
     private void SelectTarget() => picker = new Selection("Choose a target", "enemies",
         Catalog.Enemies.OrderBy(enemy => enemy.Name, StringComparer.OrdinalIgnoreCase)
             .Select(enemy => new Picker.Option(enemy.Id.ToString(), enemy.Name,
-                enemy.MinimumLevel == enemy.MaximumLevel ? $"Lv. {enemy.MinimumLevel} · #{enemy.Id}"
-                    : $"Lv. {enemy.MinimumLevel}–{enemy.MaximumLevel} · #{enemy.Id}", enemy.Tyrant ? "Tyrant" : "",
+                (Family(enemy) is string family ? family + " · " : "") +
+                (enemy.MinimumLevel == enemy.MaximumLevel ? $"Lv. {enemy.MinimumLevel} · #{enemy.Id}"
+                    : $"Lv. {enemy.MinimumLevel}–{enemy.MaximumLevel} · #{enemy.Id}"), enemy.Tyrant ? "Tyrant" : "",
                 Category: enemy.Tyrant ? "Tyrant" : "Regular enemy", Level: enemy.MinimumLevel, MaximumLevel: enemy.MaximumLevel))
             .Prepend(new Picker.Option("", "Custom target", "Enter the combat stats yourself.")).ToArray(),
         id =>
@@ -403,10 +495,7 @@
             Scenario.EnemyId = id.Length == 0 ? null : int.Parse(id);
             Scenario.EnemyLevel = Enemy?.MinimumLevel ?? Build.Level;
             Scenario.Appendage = null;
-            Scenario.AppendageHardness = null;
-            Scenario.CustomEvasion = null;
-            Scenario.CustomDefense = null;
-            Scenario.CustomResistance = null;
+            ResetOverrides();
         }, CategoryLabel: "Enemy type", Selected: Scenario.EnemyId?.ToString() ?? "");
 
     private void SelectStatus(CombatSide side, bool timeline) => picker = new Selection("Choose a status effect", "status effects",
@@ -521,6 +610,13 @@
         return Notify();
     }
 
+    private Task DuplicateStep(int index)
+    {
+        var step = Scenario.Steps[index];
+        Scenario.Steps.Insert(index + 1, step with { Time = Math.Min(3600, step.Time + 1) });
+        return Notify();
+    }
+
     private Task RemoveStep(int index)
     {
         Scenario.Steps.RemoveAt(index);
@@ -558,13 +654,16 @@
 
     private string StepName(TimelineStep step) => step.Action switch
     {
-        TimelineAction.Art => step.Art is string id ? Catalog.ArtById.GetValueOrDefault(id)?.Name ?? "Unknown Art" : "Art",
+        TimelineAction.Art => (step.Art is string id ? Catalog.ArtById.GetValueOrDefault(id)?.Name ?? "Unknown Art" : "Art")
+            + (Scenario.Skell && step.Mount is GearSlot slot ? $" · {Labels.Slot(slot)}" : ""),
         TimelineAction.ApplyStatus or TimelineAction.ClearStatus => Catalog.StatusById.GetValueOrDefault(step.Status)?.Name ?? "Unknown effect",
         TimelineAction.SwitchWeapon => "Switch weapon", TimelineAction.Overdrive => "Overdrive", _ => "Cockpit Time",
     };
 
     private decimal NextTime() => Scenario.Steps.Count == 0 ? 0 : Math.Min(3600, Scenario.Steps.Max(step => step.Time) + 1);
     private static string Key(ArtAttack attack) => $"{attack.Art.Id}|{attack.Slot}";
+    private static string TotalRange(int? minimum, int? maximum, int hits) =>
+        $"{(long?)minimum * hits:N0}–{(long?)maximum * hits:N0}";
     private static string Range(DamageEstimate estimate) => estimate.Minimum is int min && estimate.Maximum is int max
         ? $"{min:N0}–{max:N0}" : "Unavailable";
     private static decimal? DecimalValue(ChangeEventArgs args, decimal min, decimal max) =>
