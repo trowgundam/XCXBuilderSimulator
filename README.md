@@ -10,7 +10,11 @@ Open the URL printed by the dev server. The simulator assumes all classes, weapo
 
 The export button opens options to download that build as JSON or copy a compressed base64 code. **Import build** accepts either format and can also restore a library backup. Imports add builds to the library and give any duplicate names a numbered suffix.
 
-Select an equipment slot to see its stats, traits, and augments alongside the live build totals. Confirming the current item or frame preserves its customizations. You can plan with higher-level ground gear. The planner warns when the totals include equipment above the character’s level.
+Select an equipment slot to see its stats, traits, and augments alongside the live build totals. Confirming the current item or frame preserves its customizations. You can plan with higher-level ground gear. A count next to **Data & rules** flags over-level gear and unavailable Arts. Open it for build-specific calculation coverage. **Undo** restores the last equipment, trait, socket or frame change until you switch builds or reload.
+
+Select the level next to **Max level** to filter by your character’s current level. Equipment and augment pickers remember searches and filters during the session. **Compare equipped** previews stat changes against the current gear, including its customized traits and augments.
+
+Under **Manage builds**, use **Compare** to run two builds with the active build’s target, combat mode and timeline. Shared Arts use primary cooldown. In **Combat lab**, duplicate a step to repeat it one second later. Steps display in time order. DPS uses the time from zero through the final event. Missing expected damage, including damage-over-time snapshots, leaves damage and DPS blank. Expand the results notes for resources and calculation limits.
 
 In the Arts menu, hover or focus an icon to preview the Art, or click an icon in the list to equip or remove it. Drag an equipped ground Art to another slot or focus it and use Shift with the left or right arrow key. Dropping on an occupied slot swaps the Arts. Removing an Art leaves its slot empty. Use the arrow keys to move through focused menu rows. In a picker, press Down from the search field to move to the results, Enter on the highlighted result to confirm, or Escape to close the picker.
 

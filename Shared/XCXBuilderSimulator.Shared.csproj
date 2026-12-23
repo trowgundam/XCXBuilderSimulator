@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="XCXBuilderSimulator.Web" />
+    <InternalsVisibleTo Include="CombatChecks" />
     <EmbeddedResource Include="Data/catalog.json" LogicalName="XCXBuilderSimulator.Shared.catalog.json" />
   </ItemGroup>
 

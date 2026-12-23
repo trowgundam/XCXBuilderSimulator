@@ -17,6 +17,7 @@ public sealed record DamageEstimate(Attribute Attribute, int Hits, int? Minimum,
     public int? CriticalMinimum { get; init; }
     public int? CriticalMaximum { get; init; }
     public decimal? CriticalChance { get; init; }
+    internal bool HitRollOnly { get; init; }
     public bool PreventsAppendageDamage { get; init; }
 }
 public sealed record CombatEvent(decimal Time, string Label, string Detail, int Resource, int Fuel, decimal AuxEnergy,
@@ -270,7 +271,7 @@ public sealed class CombatCalculator(Catalog catalog)
         if (rolledDebuff)
         {
             return new DamageEstimate(attribute, count, null, null, hitChance, null,
-                "This Art rolls to hit but deals no direct damage. Debuff infliction is a separate check.") { Modifiers = modifiers };
+                "This Art rolls to hit but deals no direct damage. Debuff infliction is a separate check.") { HitRollOnly = true, Modifiers = modifiers };
         }
         decimal? criticalChance = null;
         if (enemy is not null)
@@ -735,7 +736,7 @@ public sealed class CombatCalculator(Catalog catalog)
     private static int StatusMagnitude(IEnumerable<ActiveStatus> statuses, string code, int tierBoost = 0) => statuses
         .Sum(status => status.Definition.Effects.Where(effect => effect.Code == code).Sum(effect => effect.Magnitudes[Math.Min(6, status.Tier + tierBoost) - 1]));
 
-    private static bool ModelsStatus(StatusDefinition status, string code) => Modifier(code).Sign != 0 ||
+    internal static bool ModelsStatus(StatusDefinition status, string code) => Modifier(code).Sign != 0 ||
         status.Id is 3 or 6 or 7 or 254 || code is "BUF_EFF_FIGHT_ATK_UP" or "DEBUF_EFF_FIGHT_ATK_DOWN" or
         "BUF_EFF_ALL_STATUS_UP" or "BUF_EFF_DEX_EVA_UP" or "DEBUF_EFF_BLACK_SIGHT" or "BUF_EFF_CRITICAL_UP" or
         "DEBUF_EFF_DAMAGE_UP" or "BUF_EFF_DAMAGE_DOWN" or "BUF_EFF_DAMAGE_DOWN4" or

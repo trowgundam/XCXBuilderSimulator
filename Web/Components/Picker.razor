@@ -41,10 +41,16 @@
                     <input type="number" min="1" max="99" inputmode="numeric" placeholder="Any"
                            value="@minLevel" @oninput="args => ApplyFilter(args, value => minLevel = value)" />
                 </label>
-                <label>Max level
-                    <input type="number" min="1" max="99" inputmode="numeric" placeholder="Any"
-                           value="@maxLevel" @oninput="args => ApplyFilter(args, value => maxLevel = value)" />
-                </label>
+                <div class="level-limit">
+                    <label for="picker-max">Max level</label>
+                    @if (CharacterLevel is int level)
+                    {
+                        <button type="button" aria-pressed="@(mine ? "true" : "false")" title="Use character level"
+                                aria-label="Use character level @level" @onclick="UseLevel">Lv. @level</button>
+                    }
+                    <input id="picker-max" type="number" min="1" max="99" inputmode="numeric" placeholder="Any"
+                           value="@maxLevel" @oninput="args => ApplyFilter(args, value => { mine = false; maxLevel = value; })" />
+                </div>
                 <label>Sort
                     <select value="@levelSort" @onchange="args => ApplyFilter(args, value => levelSort = value)">
                         <option value="">Name</option>
@@ -94,6 +100,7 @@
                         @if (option.Tag.Length > 0) { <span class="tag">@option.Tag</span> }
                     </header>
                     <div class="inspection-content">
+                        @Comparison?.Invoke(option.Id)
                         <InspectionDetails Details="option.Preview" />
                     </div>
                 }
@@ -119,6 +126,13 @@
     public sealed record Option(string Id, string Name, string Detail = "", string Tag = "", IconKind? Icon = null,
         string? Category = null, string? Attribute = null, int? Level = null, string? SearchTerms = null,
         Inspection? Preview = null, string? GameKey = null, int? MaximumLevel = null);
+
+    public sealed record Filters(string Search, string Category, string Attribute, string Min, string Max, string Sort, bool Mine);
+    [Parameter] public Filters? SavedFilters { get; set; }
+    [Parameter] public Action<Filters>? Remember { get; set; }
+    [Parameter] public int? CharacterLevel { get; set; }
+    [Parameter] public RenderFragment<string>? Comparison { get; set; }
+    private bool mine;
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string Group { get; set; } = "Catalog";
@@ -151,7 +165,7 @@
     private string[] Attributes { get; set; } = [];
     private bool HasLevels { get; set; }
     private bool UsesVirtualization => Options.Count >= VirtualizationThreshold;
-    private bool HasFilters => category.Length + attributeFilter.Length + minLevel.Length + maxLevel.Length + levelSort.Length > 0;
+    private bool HasFilters => (Remember is not null && search.Length > 0) || category.Length + attributeFilter.Length + minLevel.Length + maxLevel.Length + levelSort.Length > 0;
     private Option? Inspected => inspected is string id ? matchById.GetValueOrDefault(id)?.Option : null;
     private int InspectedIndex => inspected is string id ? matchById.GetValueOrDefault(id)?.Index ?? 0 : 0;
 
@@ -181,6 +195,16 @@
         Categories = DistinctValues(Options.Select(option => option.Category));
         Attributes = DistinctValues(Options.Select(option => option.Attribute));
         HasLevels = Options.Any(option => option.Level.HasValue);
+        if (SavedFilters is { } saved)
+        {
+            search = saved.Search;
+            category = Categories.Contains(saved.Category) ? saved.Category : "";
+            attributeFilter = Attributes.Contains(saved.Attribute) ? saved.Attribute : "";
+            minLevel = saved.Min;
+            mine = saved.Mine && CharacterLevel.HasValue;
+            maxLevel = mine ? CharacterLevel.ToString()! : saved.Max;
+            levelSort = saved.Sort;
+        }
         inspected = Selected;
         Filter();
         scrollTo = InspectedIndex;
@@ -212,12 +236,22 @@
 
     private void ClearFilters()
     {
+        mine = false;
+        if (Remember is not null) search = "";
         category = attributeFilter = minLevel = maxLevel = levelSort = "";
+        Refresh();
+    }
+
+    private void UseLevel()
+    {
+        mine = !mine;
+        maxLevel = mine ? CharacterLevel.ToString()! : "";
         Refresh();
     }
 
     private void Refresh()
     {
+        Remember?.Invoke(new(search, category, attributeFilter, minLevel, maxLevel, levelSort, mine));
         inspected = null;
         Filter();
         revision++;
@@ -246,7 +280,7 @@
         {
             "low" => filtered.OrderBy(option => option.Level ?? 0),
             "high" => filtered.OrderByDescending(option => option.Level ?? 0),
-            _ => filtered,
+            _ => HasLevels ? filtered.OrderBy(option => option.Name, StringComparer.OrdinalIgnoreCase) : filtered,
         };
         Matches = filtered.Select((option, index) => new Result(option, index)).ToArray();
         matchById = Matches.ToDictionary(result => result.Option.Id, StringComparer.Ordinal);

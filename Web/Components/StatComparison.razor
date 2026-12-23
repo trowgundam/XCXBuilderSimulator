@@ -1,0 +1,122 @@
+@if (Slot is not null)
+{
+    <details class="overrides">
+        <summary>Compare equipped@(lost.Length > 0 ? $" · {lost.Length} {(lost.Length == 1 ? "Art" : "Arts")} unavailable" : "")</summary>
+        @if (lost.Length > 0) { <p>Unavailable after swap: @string.Join(", ", lost)</p> }
+        @Comparison
+    </details>
+}
+else
+{
+    @Comparison
+}
+
+@code {
+    [Parameter, EditorRequired] public Catalog Catalog { get; set; } = default!;
+    [Parameter, EditorRequired] public BuildDocument Current { get; set; } = default!;
+    [Parameter, EditorRequired] public BuildDocument Other { get; set; } = default!;
+    [Parameter] public GearSlot? Slot { get; set; }
+    [Parameter] public bool Skell { get; set; }
+
+    private readonly List<(string Label, decimal? Left, decimal? Right)> rows = [];
+    private string[] lost = [];
+
+    private RenderFragment Comparison => @<div class="table-scroll">
+        @if (rows.Count == 0)
+        {
+            <p>No stat changes</p>
+        }
+        else
+        {
+            <table class="comparison">
+                <thead><tr><th>Stat</th><th>@(Slot is null ? Current.Name : "Now")</th>
+                    <th>@(Slot is null ? Other.Name : "New")</th><th aria-label="Change">Δ</th></tr></thead>
+                <tbody>
+                    @foreach (var (label, left, right) in rows)
+                    {
+                        <tr><th scope="row">@label</th><td>@Display(label, left)</td><td>@Display(label, right)</td>
+                            <td>@Display(label, right - left, true)</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>;
+
+    private static string Display(string label, decimal? value, bool signed = false)
+    {
+        if (value is null) return "—";
+        string format = label switch { "Seconds" => "0.##", "DPS" => "#,0.0", _ => "#,0" };
+        return value.Value.ToString(signed ? $"+{format};-{format};0" : format);
+    }
+
+    protected override void OnParametersSet()
+    {
+        rows.Clear();
+        var stats = new StatCalculator(Catalog);
+        var left = stats.Calculate(Current, Skell);
+        var right = stats.Calculate(Other, Skell);
+        var planner = new BuildPlanner(Catalog);
+        lost = Current.Arts.OfType<ArtChoice>().Select(choice => Catalog.ArtById[choice.Id])
+            .Where(art => planner.CanUseArt(Current, art) && !planner.CanUseArt(Other, art))
+            .Select(art => art.Name).ToArray();
+
+        if (Slot is null) CompareCombat();
+        foreach (var stat in left.Values.Keys)
+            Change(Labels.StatName(stat, Skell), left[stat], right[stat]);
+
+        IEnumerable<GearSlot> slots = Slot is GearSlot slot ? [slot] :
+            Skell ? BuildPlanner.Mounts : BuildPlanner.GroundSlots.Take(2);
+        foreach (var item in slots)
+        {
+            var before = stats.Weapon(Current, item);
+            var after = stats.Weapon(Other, item);
+            var prefix = Slot is null ? Labels.Slot(item) + " " : "";
+            if (!Skell && item is GearSlot.Melee or GearSlot.Ranged)
+            {
+                var attack = item == GearSlot.Melee ? Stat.MeleeAttack : Stat.RangedAttack;
+                Change("Total " + Labels.StatName(attack, false).ToLowerInvariant(), left[attack] + before.Power, right[attack] + after.Power);
+            }
+            Change(prefix + "Power", before.Power, after.Power);
+            Change(prefix + "Stability", before.Stability, after.Stability);
+            Change(prefix + "Accuracy", before.Accuracy, after.Accuracy);
+            Change(prefix + "Magazine", before.Magazine, after.Magazine);
+            if (Slot is not null)
+                Change("Sockets", Current.Gear.GetValueOrDefault(item)?.Augments.Length ?? 0, Other.Gear[item].Augments.Length);
+        }
+    }
+
+    private void Change(string name, int left, int right)
+    {
+        if (left != right) rows.Add((name, left, right));
+    }
+
+    private void CompareCombat()
+    {
+        var combat = new CombatCalculator(Catalog);
+        var scenario = Current.Scenario;
+        var candidate = BuildDocument.Import(Other.Export());
+        candidate.Scenario = scenario;
+        if (scenario.Steps.Count > 0)
+        {
+            var left = TimelineSummary.From(combat.Run(Current));
+            var right = TimelineSummary.From(combat.Run(candidate));
+            rows.Add(("Expected damage", left.Damage, right.Damage));
+            rows.Add(("Seconds", left.Seconds, right.Seconds));
+            rows.Add(("DPS", left.Dps, right.Dps));
+            if (left.Invalid + right.Invalid > 0) rows.Add(("Invalid events", left.Invalid, right.Invalid));
+        }
+        var statuses = combat.StartingStatuses(scenario);
+        decimal? Expected(BuildDocument build, ArtAttack attack) => combat.Estimate(build, attack, statuses,
+            overdriveCount: Skell ? 0 : scenario.EstimateOverdriveCount, skellOverdrive: scenario.EstimateSkellOverdrive).Expected;
+        var attacks = combat.AvailableArts(candidate).ToArray();
+        foreach (var attack in combat.AvailableArts(Current))
+        {
+            var other = attacks.FirstOrDefault(a => a.Art.Id == attack.Art.Id && a.Slot == attack.Slot);
+            if (other is null) continue;
+            var before = Expected(Current, attack);
+            var after = Expected(candidate, other);
+            if (before.HasValue || after.HasValue)
+                rows.Add((attack.Art.Name + (Skell ? $" ({Labels.Slot(attack.Slot)})" : ""), before, after));
+        }
+    }
+}

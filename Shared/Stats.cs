@@ -89,7 +89,9 @@ public sealed class StatCalculator(Catalog catalog)
             ? EffectCoverage.StatSheet : EffectCoverage.Unmodeled;
     }
 
-    public StatSheet Calculate(BuildDocument build, bool skell)
+    public StatSheet Calculate(BuildDocument build, bool skell) => Calculate(build, skell, null);
+
+    internal StatSheet Calculate(BuildDocument build, bool skell, Action<string, EffectCoverage>? report)
     {
         var basis = new int[Enum.GetValues<Stat>().Length];
         var equipment = new int[basis.Length];
@@ -207,6 +209,7 @@ public sealed class StatCalculator(Catalog catalog)
             if (coverage == EffectCoverage.EquippedWeapon || coverage == EffectCoverage.GroundCombat &&
                 (!skell || CombatCalculator.SupportsSkellGear(effect)))
             {
+                report?.Invoke(name, coverage);
                 return;
             }
             if (coverage != EffectCoverage.StatSheet)
@@ -214,6 +217,7 @@ public sealed class StatCalculator(Catalog catalog)
                 unmodeled.Add(name);
                 return;
             }
+            report?.Invoke(name, coverage);
             var key = (skill, effect.Type, effect.Amount);
             if (!bonuses.TryGetValue(key, out var existing))
             {

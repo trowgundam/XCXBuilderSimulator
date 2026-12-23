@@ -18,6 +18,9 @@
 }
 else
 {
+    var levelIssues = build.Gear.Values.Select(item => catalog.GearById[item.Id])
+        .Where(item => item.IsGround && item.Level > build.Level).ToArray();
+    var unavailable = UnavailableArts(build).ToArray();
     <header class="masthead">
         <a href="." class="brand" aria-label="XCX Build Simulator home">
             <span class="brand-mark"><UiIcon Kind="IconKind.Pilot" /></span>
@@ -29,7 +32,10 @@ else
                 <button type="button" class="nav-button @(active == navEntry.View ? "current" : null)"
                         aria-current="@(active == navEntry.View ? "page" : null)" @onclick="() => active = navEntry.View">
                     <UiIcon Kind="navEntry.Icon" />
-                    <span>@navEntry.Title</span>
+                    <span>@navEntry.Title@if (navEntry.View == Page.Data && levelIssues.Length + unavailable.Length > 0)
+                    {
+                        <b class="note-count" aria-label="@($"{levelIssues.Length + unavailable.Length} build notes")">@(levelIssues.Length + unavailable.Length)</b>
+                    }</span>
                 </button>
             }
         </nav>
@@ -69,12 +75,6 @@ else
             @if (error is not null)
             {
                 <div class="notice" role="alert">@error <button type="button" class="button" @onclick="() => error = null">Dismiss</button></div>
-            }
-
-            @if (build.Gear.Values.Select(item => catalog.GearById[item.Id])
-                .Where(item => item.IsGround && item.Level > build.Level).Max(item => (int?)item.Level) is int requiredLevel)
-            {
-                <div class="notice" role="status">Estimates include ground gear that requires level @requiredLevel. Your character is level @build.Level.</div>
             }
 
             @if (active is Page.Ground or Page.Skell)
@@ -120,6 +120,10 @@ else
                         <button type="button" class="editor-tab" aria-current="@(SelectedView == view ? "page" : null)"
                                 disabled="@(skell && !hasFrame && view != EditorView.Equipment)"
                                 @onclick="() => SelectView(view)">@title</button>
+                    }
+                    @if (previousGear is not null)
+                    {
+                        <button class="button undo-gear" type="button" @onclick="UndoGear" aria-label="Undo gear change" title="Undo gear change">Undo</button>
                     }
                 </nav>
 
@@ -207,6 +211,37 @@ else
             else
             {
                 <section class="panel data-panel">
+                    <h2>Build notes</h2>
+                    @foreach (var item in levelIssues)
+                    {
+                        <p>@item.Name requires level @item.Level. Estimates include it at your current level (@build.Level).</p>
+                    }
+                    @if (unavailable.Length > 0)
+                    {
+                        <p>Unavailable with the equipped weapons: @string.Join(", ", unavailable.Select(art => art.Name)).</p>
+                    }
+                    @foreach (bool skell in build.FrameId is null ? new[] { false } : new[] { false, true })
+                    {
+                        var groups = new Dictionary<EffectCoverage, SortedSet<string>>();
+                        var sheet = stats!.Calculate(build, skell, (name, coverage) =>
+                        {
+                            if (!groups.ContainsKey(coverage)) groups[coverage] = new(StringComparer.OrdinalIgnoreCase);
+                            groups[coverage].Add(name);
+                        });
+                        <details class="overrides">
+                            <summary>@(skell ? "Skell" : "Ground") coverage · @sheet.Unmodeled.Count excluded</summary>
+                            @foreach (var (coverage, names) in groups.OrderBy(pair => pair.Key))
+                            {
+                                <p><strong>@CoverageName(coverage)</strong> · @string.Join(", ", names)</p>
+                            }
+                            @if (sheet.Unmodeled.Count > 0)
+                            {
+                                <p><strong>Excluded</strong> · @string.Join(", ", sheet.Unmodeled)</p>
+                            }
+                            @if (groups.Count == 0 && sheet.Unmodeled.Count == 0) { <p>No equipped effects.</p> }
+                        </details>
+                    }
+                    @StatusNotes()
                     <h2>Catalog</h2>
                     <p>Definitive Edition data with stock English names. Catalog entries include internal variants with the same name. Compare the level, attribute, power, traits, and ID to identify your item.</p>
                     <dl class="catalog-totals">
@@ -219,7 +254,7 @@ else
                         <div><dt>Enemy records</dt><dd>@catalog.Enemies.Length.ToString("N0")</dd></div>
                     </dl>
                     <h2>Combat estimates</h2>
-                    <p>Ground estimates use formulas traced in the 2.0.0 executable. The timeline assumes scheduled hits land for Overdrive and lets you choose when enemy debuffs land. Unsupported effects appear with the affected result.</p>
+                    <p>Ground estimates use formulas traced in the 2.0.0 executable. The timeline assumes scheduled hits land for Overdrive and lets you choose when enemy debuffs land. Timeline damage sums expected body damage through the last logged event, including cooldown or status events. DPS uses elapsed time from zero. Missing estimates leave totals blank. Invalid actions contribute no damage.</p>
                     <h2>Sources</h2>
                     <p>Definitive Edition 2.0.0 executable, English tables, and appendage resource files from the cartridge.</p>
                 </section>
@@ -239,7 +274,23 @@ else
     {
         <Picker @key="picker" Title="@picker.Title" Group="@picker.Group" SearchLabel="@picker.Search"
                 Selected="@picker.Selected" ConfirmText="@picker.ConfirmText" CategoryLabel="@picker.CategoryLabel"
-                Options="@picker.Options" Choose="PickedAsync" Dismiss="DismissPicker" />
+                Options="@picker.Options" Choose="PickedAsync" Dismiss="DismissPicker"
+                CharacterLevel="@(picker.Slot is GearSlot slot && BuildPlanner.GroundSlots.Contains(slot) ? build.Level : null)"
+                SavedFilters="@filters.GetValueOrDefault(picker.FilterKey ?? "")" Remember="@RememberFilters(picker.FilterKey)">
+            <Comparison Context="id">
+                @if (picker.Slot is GearSlot compare && id != picker.Selected)
+                {
+                    <StatComparison Catalog="catalog" Current="build" Other="@(TryGear(compare, id))" Slot="compare"
+                                    Skell="@(!BuildPlanner.GroundSlots.Contains(compare))" />
+                }
+                else if (picker.Frame && build.FrameId.HasValue && id != picker.Selected)
+                {
+                    <details class="overrides"><summary>Replaces Skell loadout</summary>
+                        <p>Changing frames resets weapons, armor and frame augments. You can undo the last gear change.</p>
+                    </details>
+                }
+            </Comparison>
+        </Picker>
     }
     @if (showBuildLibrary)
     {
@@ -256,7 +307,75 @@ else
     private enum EditorView { Equipment, Arts, Skills, SoulVoices, Armor, Frame }
     private sealed record Section(Page View, string Title, IconKind Icon);
     private sealed record OpenPicker(string Title, string Group, string Search, Picker.Option[] Options,
-        Action<string> Apply, string? Selected = null, string? ConfirmText = null, string? CategoryLabel = null);
+        Action<string> Apply, string? Selected = null, string? ConfirmText = null, string? CategoryLabel = null,
+        GearSlot? Slot = null, bool Frame = false, string? FilterKey = null, bool SocketEdit = false);
+
+    private readonly Dictionary<string, Picker.Filters> filters = [];
+    private Action<Picker.Filters>? RememberFilters(string? key) => key is null ? null : value => filters[key] = value;
+
+    private BuildDocument TryGear(GearSlot slot, string id)
+    {
+        // Equip replaces a single dictionary entry. Unchanged gear and skills are read-only during preview.
+        var candidate = new BuildDocument
+        {
+            Gear = new(build.Gear), ClassId = build.ClassId, Level = build.Level, Skills = build.Skills,
+            FrameId = build.FrameId, FrameAugments = build.FrameAugments, Arts = build.Arts,
+        };
+        planner!.Equip(candidate, slot, id);
+        return candidate;
+    }
+
+    private IEnumerable<ArtDefinition> UnavailableArts(BuildDocument document) =>
+        document.Arts.OfType<ArtChoice>().Select(choice => catalog!.ArtById[choice.Id])
+            .Where(art => !planner!.CanUseArt(document, art));
+
+    private static string CoverageName(EffectCoverage coverage) => coverage switch
+    {
+        EffectCoverage.StatSheet => "Stat totals",
+        EffectCoverage.EquippedWeapon => "Weapon stats",
+        _ => "Conditional combat effects",
+    };
+
+    private RenderFragment StatusNotes() => @<div>
+        @{
+            var statuses = build.Scenario.Effects.Select(effect => effect.Id)
+                .Concat(build.Scenario.Steps.Where(step => step.Action == TimelineAction.ApplyStatus).Select(step => step.Status))
+                .Concat(build.Scenario.Steps.Where(step => step.Action == TimelineAction.Art && step.Art != null)
+                    .Select(step => catalog!.ArtById.GetValueOrDefault(step.Art!)?.BuffId ?? 0))
+                .Distinct().Select(id => catalog!.StatusById.GetValueOrDefault(id)).OfType<StatusDefinition>()
+                .Where(status => status.Effects.Any(effect => !CombatCalculator.ModelsStatus(status, effect.Code)))
+                .ToArray();
+        }
+        @if (statuses.Length > 0)
+        {
+            <details class="overrides"><summary>Scenario effects with unresolved mechanics · @statuses.Length</summary>
+                @foreach (var status in statuses)
+                {
+                    bool partial = status.Effects.Any(effect => CombatCalculator.ModelsStatus(status, effect.Code));
+                    <p>@status.Name · @(partial ? "Partially modeled" : "No modeled modifiers")</p>
+                }
+            </details>
+        }
+    </div>;
+
+    private BuildDocument? previousGear;
+    private void RememberGear() => previousGear = new BuildDocument
+    {
+        Gear = build.Gear.ToDictionary(pair => pair.Key, pair => pair.Value with { Augments = [.. pair.Value.Augments] }),
+        FrameId = build.FrameId,
+        FrameAugments = [.. build.FrameAugments],
+    };
+
+    private async Task UndoGear()
+    {
+        if (previousGear is null) return;
+        build.Gear = previousGear.Gear;
+        build.FrameId = previousGear.FrameId;
+        build.FrameAugments = previousGear.FrameAugments;
+        frameAugmentIndex = 0;
+        previousGear = null;
+        await SaveAsync();
+    }
 
     private static readonly Section[] Sections =
     [
@@ -466,6 +585,7 @@ else
 
     private void ResetBuildSelection()
     {
+        previousGear = null;
         picker = null;
         inspectedArt = null;
         artSlotToFocus = null;
@@ -483,7 +603,7 @@ else
             planner!.Equip(build, slot, id);
             SelectGear(slot);
         }, build.Gear.GetValueOrDefault(slot)?.Id, "Equip",
-            slot is GearSlot.Melee or GearSlot.Ranged ? "Weapon type" : BuildPlanner.Mounts.Contains(slot) ? "Attack type" : null);
+            slot is GearSlot.Melee or GearSlot.Ranged ? "Weapon type" : BuildPlanner.Mounts.Contains(slot) ? "Attack type" : null, Slot: slot, FilterKey: $"gear-{slot}");
     }
 
     private Picker.Option GearOption(GearDefinition gear, GearSlot slot, WeaponStats? equipped = null)
@@ -571,7 +691,7 @@ else
                 [new("Frame level", frame.Level.ToString()), new("Armor class", FrameWeight(frame.Weight)),
                  new("Fuel", frame.Fuel.ToString("N0")), new("Augment sockets", frame.Sockets.ToString())],
                 frame.Ares ? ["Fixed factory equipment"] : []))).ToArray(),
-        id => planner!.FitFrame(build, int.Parse(id)), build.FrameId?.ToString(), "Select frame");
+        id => planner!.FitFrame(build, int.Parse(id)), build.FrameId?.ToString(), "Select frame", Frame: true);
 
     private void PickArt(int? slot = null)
     {
@@ -596,7 +716,7 @@ else
             slot is null ? "Skell frame" : Labels.Slot(slot.Value),
             "augments or effects", catalog!.Augments.Where(augment => augment.Slot == group)
                 .OrderBy(augment => augment.Name, StringComparer.OrdinalIgnoreCase).Select(AugmentOption).ToArray(),
-            id => sockets[index] = id, sockets[index], slot is null ? "Equip augment" : "Socket augment", "Effect type");
+            id => sockets[index] = id, sockets[index], slot is null ? "Equip augment" : "Socket augment", "Effect type", FilterKey: $"augment-{group}", SocketEdit: true);
     }
 
     private void PickTrait(GearSlot slot, GearDefinition gear, int index)
@@ -635,12 +755,14 @@ else
 
     private async Task ClearSocket(GearSlot? slot, int index)
     {
+        RememberGear();
         Sockets(slot)[index] = null;
         await SaveAsync();
     }
 
     private async Task AddSocket(GearSlot slot)
     {
+        RememberGear();
         var item = build.Gear[slot];
         build.Gear[slot] = item with { Augments = [..item.Augments, null] };
         await SaveAsync();
@@ -648,8 +770,10 @@ else
 
     private async Task RemoveGear(GearSlot slot)
     {
-        if (!FixedSkellGear && build.Gear.Remove(slot))
+        if (!FixedSkellGear && build.Gear.ContainsKey(slot))
         {
+            RememberGear();
+            build.Gear.Remove(slot);
             await SaveAsync();
         }
     }
@@ -736,6 +860,8 @@ else
     {
         var selected = picker;
         picker = null;
+        if (selected is not null && selected.Selected != id && (selected.Frame || selected.Slot.HasValue || selected.SocketEdit))
+            RememberGear();
         selected?.Apply(id);
         await SaveAsync();
     }

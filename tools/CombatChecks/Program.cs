@@ -136,6 +136,16 @@ build.Scenario.Steps = [
     new TimelineStep(11, TimelineAction.Art, hercules.Id, GearSlot.Melee),
 ];
 var timeline = calculator.Run(build);
+var totals = TimelineSummary.From(timeline);
+Check(timeline[^1].Time, totals.Seconds, "Duration includes the last impact");
+Check(null, totals.Damage, "An unknown expectation is distinct from zero damage");
+var impact = timeline.First(row => row.Damage is not null);
+var known = impact with { Time = 2, Damage = impact.Damage! with { Hits = 3, Expected = 120m } };
+var measured = TimelineSummary.From([known, known with { Time = 6 }]);
+Check(240m, measured.Damage, "Expected damage already includes each impact’s hit count");
+Check(40m, measured.Dps, "DPS uses the time from zero");
+Check(null, TimelineSummary.From([timeline[0] with { Time = 0 }]).Dps, "Zero-duration timeline has no DPS");
+Check(1, TimelineSummary.From([timeline[0] with { Invalid = true }]).Invalid, "Invalid events are reported");
 Check(2, timeline.Count(item => item.Label == hercules.Name && item.Damage is not null), "Overdrive charges a 36-second primary recast by 11 seconds");
 Check(lowHealth.Minimum, timeline.First(item => item.Damage is not null).Damage!.Minimum, "Timeline shares the verified estimate");
 
@@ -150,6 +160,7 @@ build.Scenario.Steps = [
     new TimelineStep(3, TimelineAction.ApplyStatus, Status: 284, Tier: 6, Side: CombatSide.Target, Duration: 4),
 ];
 var ticks = calculator.Run(build).Where(item => item.Label == "Blaze" && item.Damage is not null).ToArray();
+Check(null, TimelineSummary.From(calculator.Run(build)).Damage, "Snapshot ranges prevent a misleading damage total");
 Check(5, ticks.Length, "Blaze ticks on its expiration frame");
 Check(3m, ticks[1].Time - ticks[0].Time, "Blaze interval");
 Check(101, ticks[0].Damage!.Minimum, "Conduction Rise applies to the stored Blaze damage at tick time");
@@ -206,6 +217,7 @@ planner.FitFrame(debuffs, 20);
 Check("sw:1124", debuffs.Gear[GearSlot.ShoulderRight].Id, "Reselecting the frame preserves custom weapons");
 debuffs.Scenario.Steps = [new(0, TimelineAction.Art, "sa:61", GearSlot.ShoulderRight)];
 var pulse = calculator.Run(debuffs).Single(row => row.Damage is not null).Damage!;
+Check(0m, TimelineSummary.From(calculator.Run(debuffs)).Damage, "Hit-only debuff contributes zero damage");
 Check(true, pulse.HitChance.HasValue && pulse.Minimum is null, "Negative Pulse rolls accuracy without an element");
 debuffs.Scenario.StartingResource = 0;
 debuffs.Scenario.StartingFuel = 48;
