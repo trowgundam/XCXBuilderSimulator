@@ -97,6 +97,8 @@ The timeline checks the Art’s final-hit flag before applying a status on each 
 
 Ground Overdrive applies activation bonuses after spending TP. Red Zone affects accuracy and critical chance. Green and blue count bonuses apply on the corresponding Arts. A purple hit uses the count before that hit for its TP gain. Following a blue Art with a purple Art extends base debuff duration by 25%. Following it with a self-targeted green Art restores 10% of maximum HP with game rounding. The activation shockwave is excluded.
 
+With Draw.OPENING-DMG equipped, Skell estimates show opening body damage per normal and critical hit alongside the regular ranges. Multi-hit totals assume every hit lands with the indicated hit type. The timeline’s **Opening attack** option defaults to on. The executable checks an opening flag at `0x7699c` and adds the type 19 bonus at `0x7e13c`. The timeline assumes the first valid direct-damage Art receives that flag on every hit. Setup actions, rejected casts and non-damaging Arts leave it available. The exact in-game flag lifetime remains unverified.
+
 Skell Overdrive uses the frame’s effect rows and the executable’s guaranteed phase durations, zero fuel use, cooldown, accuracy, critical chance, and outgoing attack and damage bonuses. Overdrive.EXTEND increases each continuation chance. The timeline includes guaranteed phases, lists conditional rolls in order and deducts GP at the guaranteed end. It omits battle-specific continuation bonuses, random outcomes, automatic cockpit triggers, attacks against the player, reflected damage and some conditional effects. Combat results identify omitted effects where applicable.
 
 Run the calculator’s regression checks with `dotnet run --project tools/CombatChecks`.

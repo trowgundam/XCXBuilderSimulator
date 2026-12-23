@@ -179,13 +179,28 @@
                 }
             </div>
             var attackChoice = Attacks.FirstOrDefault(attack => Key(attack) == selectedAttack) ?? Attacks[0];
-            var estimate = calculator.Estimate(Build, attackChoice, calculator.StartingStatuses(Scenario), stage,
+            var statuses = calculator.StartingStatuses(Scenario);
+            var estimate = calculator.Estimate(Build, attackChoice, statuses, stage,
                 Scenario.Skell ? 0 : Scenario.EstimateOverdriveCount, skellOverdrive: Scenario.EstimateSkellOverdrive);
             <dl class="estimate-values">
                 <div><dt>Body damage per normal hit</dt><dd data-testid="damage-range">@Range(estimate)</dd></div>
                 @if (estimate.CriticalMinimum is int criticalMin && estimate.CriticalMaximum is int criticalMax)
                 {
                     <div><dt>Body damage per critical hit</dt><dd>@criticalMin.ToString("N0")–@criticalMax.ToString("N0")</dd></div>
+                }
+                @if (hasOpeningDamage && estimate.Minimum.HasValue)
+                {
+                    var opening = calculator.EstimateOpening(Build, attackChoice, statuses, stage, Scenario.EstimateSkellOverdrive);
+                    <div>
+                        <dt>Opening damage per normal hit</dt>
+                        <dd data-testid="opening-range">@Range(opening)</dd>
+                        @if (opening.Hits > 1) { <small>All @opening.Hits hits · @TotalRange(opening.Minimum, opening.Maximum, opening.Hits)</small> }
+                    </div>
+                    <div>
+                        <dt>Opening damage per critical hit</dt>
+                        <dd>@(opening.CriticalMinimum?.ToString("N0"))–@(opening.CriticalMaximum?.ToString("N0"))</dd>
+                        @if (opening.Hits > 1) { <small>All @opening.Hits hits · @TotalRange(opening.CriticalMinimum, opening.CriticalMaximum, opening.Hits)</small> }
+                    </div>
                 }
                 @if (estimate.PreventsAppendageDamage)
                 {
@@ -243,6 +258,10 @@
                     <input type="number" min="0" max="500000" placeholder="Frame capacity" value="@Scenario.StartingFuel"
                            @onchange="args => Override(args, value => Scenario.StartingFuel = value, 0, 500000)" />
                 </label>
+                @if (hasOpeningDamage)
+                {
+                    <label class="check-field"><input type="checkbox" @bind="Scenario.OpeningAttack" @bind:after="Notify" /> Opening attack</label>
+                }
                 <label class="check-field"><input type="checkbox" @bind="Scenario.AllowSkellQuickCooldown" @bind:after="Notify" /> Skell Quick Cooldown</label>
             }
         </div>
@@ -350,6 +369,10 @@
                         <p>Final @end.Resource @(Scenario.Skell ? "GP" : "TP") · @end.AuxEnergy.ToString("0.#") Aux Energy ·
                             @(Scenario.Skell ? $"{end.Fuel} fuel" : $"Peak Overdrive {results.Max(row => row.OverdriveCount)}")</p>
                     }
+                    @if (hasOpeningDamage && Scenario.OpeningAttack)
+                    {
+                        <p>Opening attack assumes every hit of the first valid damaging Art receives Draw.OPENING-DMG.</p>
+                    }
                     <p>DPS runs from zero through the last event. Missing expected damage, including snapshot ticks, leaves totals blank. Invalid actions are skipped.</p>
                     <p class="muted">Ranges show body damage per normal hit. Resource gains and Overdrive counts assume eligible hits land. Each Aux Energy unit restores @(Scenario.Skell ? "0.5 seconds" : "1 second") of cooldown. Costs round up.</p>
                     @foreach (var note in results.Select(row => row.Damage?.Detail).OfType<string>().Distinct())
@@ -413,6 +436,7 @@
     private EnemyPart? Part => Enemy?.Parts.FirstOrDefault(part => part.Id == Scenario.Appendage);
     private CombatCalculator calculator = null!;
     private StatCalculator statCalculator = null!;
+    private bool hasOpeningDamage;
     private ArtAttack[] Attacks { get; set; } = [];
     private string? selectedAttack;
     private CooldownStage stage = CooldownStage.Primary;
@@ -429,6 +453,7 @@
 
     private void RefreshAttacks()
     {
+        hasOpeningDamage = calculator.HasOpeningDamage(Build);
         Attacks = calculator.AvailableArts(Build).ToArray();
         if (!Attacks.Any(attack => Key(attack) == selectedAttack))
         {
@@ -637,6 +662,8 @@
 
     private decimal NextTime() => Scenario.Steps.Count == 0 ? 0 : Math.Min(3600, Scenario.Steps.Max(step => step.Time) + 1);
     private static string Key(ArtAttack attack) => $"{attack.Art.Id}|{attack.Slot}";
+    private static string TotalRange(int? minimum, int? maximum, int hits) =>
+        $"{(long?)minimum * hits:N0}–{(long?)maximum * hits:N0}";
     private static string Range(DamageEstimate estimate) => estimate.Minimum is int min && estimate.Maximum is int max
         ? $"{min:N0}–{max:N0}" : "Unavailable";
     private static decimal? DecimalValue(ChangeEventArgs args, decimal min, decimal max) =>

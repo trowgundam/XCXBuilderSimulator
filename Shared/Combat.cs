@@ -47,6 +47,24 @@ public sealed class CombatCalculator(Catalog catalog)
         EstimateAtHp(build, attack, statuses, stage, overdriveCount, comboInterrupted, hits, previousCombo,
             skellOverdrive, build.Scenario.PlayerHpPercent, overdriveCount > 0);
 
+    // BTL_Enhance 7315–7334 are Draw.OPENING-DMG I–XX. Ground gear uses
+    // the same predicate but is outside the Skell opening scenario.
+    private static bool IsSkellOpening(EffectDefinition effect) =>
+        effect is { Id: >= 7315 and <= 7334, Group: 5, Type: 19, Condition: 76, Chance: 100 };
+
+    internal bool HasOpeningDamage(BuildDocument build) => build.Scenario.Skell &&
+        build.Gear.Values.Any(selected => catalog.GearById[selected.Id] is { IsGround: false } gear &&
+            stats.GearEffects(gear, selected).Any(augment =>
+                catalog.EffectById.TryGetValue(augment.EffectId, out var effect) && IsSkellOpening(effect)));
+
+    internal DamageEstimate EstimateOpening(BuildDocument build, ArtAttack attack,
+        IReadOnlyList<ActiveStatus> statuses, CooldownStage stage = CooldownStage.Primary, bool skellOverdrive = false) =>
+        EstimateAtHp(build, attack, statuses, stage, 0, false, null, 0, skellOverdrive,
+            build.Scenario.PlayerHpPercent, false, opening: true);
+
+    private static bool DealsDirectDamage(ArtDefinition art, ArtRank rank) =>
+        rank.Power > 0 && art.Action is not (6 or 7 or 8 or 9 or 10 or 11 or 15 or 16 or 17 or 18 or 19);
+
     // The Skell loader replaces ShotNum and the projectile count with the mounted
     // magazine (0x24e220). Arts with no shots use their animation hit frames.
     private int HitCount(BuildDocument build, ArtAttack attack)
@@ -61,7 +79,7 @@ public sealed class CombatCalculator(Catalog catalog)
 
     private DamageEstimate EstimateAtHp(BuildDocument build, ArtAttack attack, IReadOnlyList<ActiveStatus> statuses,
         CooldownStage stage, int overdriveCount, bool comboInterrupted, int? hits, int previousCombo,
-        bool skellOverdrive, int playerHpPercent, bool groundOverdrive)
+        bool skellOverdrive, int playerHpPercent, bool groundOverdrive, bool opening = false)
     {
         int missingHpPercent = 100 - Math.Clamp(playerHpPercent, 0, 100);
         var art = attack.Art;
@@ -70,7 +88,7 @@ public sealed class CombatCalculator(Catalog catalog)
         Attribute attribute = art.Attribute is Attribute.None or Attribute.Weapon
             ? gear?.Attribute ?? Attribute.None : art.Attribute;
         int count = hits ?? HitCount(build, attack);
-        bool directDamage = rank.Power > 0 && art.Action is not (6 or 7 or 8 or 9 or 10 or 11 or 15 or 16 or 17 or 18 or 19);
+        bool directDamage = DealsDirectDamage(art, rank);
         bool rolledDebuff = art.Action is 17 or 18;
         if (!directDamage && !rolledDebuff)
         {
@@ -501,6 +519,9 @@ public sealed class CombatCalculator(Catalog catalog)
                 60 => attribute == Attribute.Thermal,
                 61 => attribute == Attribute.Electric,
                 62 => attribute == Attribute.Gravity,
+                // 0x7699c checks the opening flag at +0x21. Type 19 adds
+                // percentage points before the damage roll (0x7e13c).
+                76 => art.Skell && opening,
                 87 => activeAura is not null,
                 88 => groundMelee && scenario.Position == AttackPosition.Rear && art.ArtNumber != 0,
                 // The condition reads the zero-ShotNum flag, even on ranged Arts (0x255c14, 0x76adc).
@@ -576,12 +597,12 @@ public sealed class CombatCalculator(Catalog catalog)
         }
     }
 
-    internal static bool SupportsSkellGear(EffectDefinition effect) =>
+    internal static bool SupportsSkellGear(EffectDefinition effect) => IsSkellOpening(effect) ||
         effect is { Group: 5, Chance: 100 } && effect is
             { Type: 19, Condition: >= 3 and <= 9 or >= 12 and <= 15 or >= 57 and <= 62 } or
             { Type: 62, Condition: 1 or >= 3 and <= 9 } or { Type: 79, Condition: 1 };
 
-    internal static bool SupportsEffect(EffectDefinition effect) => effect.Chance == 100 && (
+    internal static bool SupportsEffect(EffectDefinition effect) => IsSkellOpening(effect) || effect.Chance == 100 && (
         effect.Group == 17 && effect.Type == 53 && effect.Condition == 87 ||
         effect.Group == 5 && (effect.Type == 19 && effect.Condition is 1 or >= 3 and <= 9 or 10 or 11 or 12 or 13 or 14 or 15 or
             17 or 20 or 22 or 23 or 24 or 57 or 58 or 59 or 60 or 61 or 62 or 87 or 88 ||
@@ -790,6 +811,7 @@ public sealed class CombatCalculator(Catalog catalog)
         private decimal time;
         private decimal overdriveUntil;
         private int impactOrder;
+        private bool openingAvailable = build.Scenario.OpeningAttack && owner.HasOpeningDamage(build);
         private int count;
         private decimal aux = Math.Clamp(build.Scenario.AuxEnergy, 0, 240);
         private readonly StatSheet sheet = owner.stats.Calculate(build, build.Scenario.Skell);
@@ -931,12 +953,16 @@ public sealed class CombatCalculator(Catalog catalog)
             // A rejected color transition does not overwrite the previous color (0x8a3a8).
             if (!interrupted) previousCategory = art.Category;
 
+            // Model the first successful damaging cast as the opener. Carry
+            // the flag with each impact, even when other Arts land sooner.
+            bool opening = openingAvailable && DealsDirectDamage(art, rank);
+            if (opening) openingAvailable = false;
             int[] frames = art.HitFrames.Length == 0 ? [0] : art.HitFrames;
             int hits = frames.Length == 1 ? owner.HitCount(build, attack) : 1;
             for (int i = 0; i < frames.Length; i++)
             {
                 impacts.Enqueue(new Impact(attack, stage, hits, interrupted, prior,
-                    i == frames.Length - 1, entry.AssumeDebuffLands, previousCombo, previousComboUntil),
+                    i == frames.Length - 1, entry.AssumeDebuffLands, previousCombo, previousComboUntil, opening),
                     (time + frames[i] / FramesPerSecond, impactOrder++));
             }
             previousCombo = art.Combo;
@@ -1122,8 +1148,8 @@ public sealed class CombatCalculator(Catalog catalog)
             var rank = art.Ranks[impact.Attack.Rank - 1];
             int combo = time <= impact.PreviousComboUntil ? impact.PreviousCombo : 0;
             var estimate = owner.EstimateAtHp(build, impact.Attack, active, impact.Stage, count,
-                impact.Interrupted, impact.Hits, combo, scenario.Skell && InOverdrive, hpPercent, !scenario.Skell && InOverdrive);
-            string detail = art.Action == 6 ? estimate.Detail! : "Impact";
+                impact.Interrupted, impact.Hits, combo, scenario.Skell && InOverdrive, hpPercent, !scenario.Skell && InOverdrive, impact.Opening);
+            string detail = art.Action == 6 ? estimate.Detail! : impact.Opening ? "Opening impact" : "Impact";
             // GearCombo_AddHeal uses the recipient's maximum HP (0x82cec).
             // Only a self-targeted support Art unambiguously heals this character.
             bool afterAura = !scenario.Skell && InOverdrive && impact.PriorColor == ArtCategory.Aura;
@@ -1319,7 +1345,7 @@ public sealed class CombatCalculator(Catalog catalog)
         }
 
         private sealed record Impact(ArtAttack Attack, CooldownStage Stage, int Hits, bool Interrupted,
-            ArtCategory PriorColor, bool Last, bool AssumeDebuff, int PreviousCombo, decimal PreviousComboUntil);
+            ArtCategory PriorColor, bool Last, bool AssumeDebuff, int PreviousCombo, decimal PreviousComboUntil, bool Opening);
 
         private void RecoverHp(int percent, int flat = 0)
         {

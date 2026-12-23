@@ -189,6 +189,37 @@ Check(true, rangedBoost.Minimum > calculator.Estimate(skellOverdrive, skellRange
 
 planner.FitFrame(skellOverdrive, 251);
 var vajra = calculator.AvailableArts(skellOverdrive).Single(attack => attack.Art.Id == "sa:152");
+var openingBuild = BuildDocument.Import(skellOverdrive.Export());
+Check(true, calculator.HasOpeningDamage(openingBuild), "Ares 90 has innate Draw.OPENING-DMG IX");
+var ordinaryVajra = calculator.Estimate(openingBuild, vajra, []);
+var openingVajra = calculator.EstimateOpening(openingBuild, vajra, []);
+Check(true, openingVajra.Modifiers.Any(m => m.Name == "Draw.OPENING-DMG IX" && m.Value == "+45% damage"),
+    "Innate opening trait is an additive damage bonus");
+Check(false, ordinaryVajra.Modifiers.Any(m => m.Name.StartsWith("Draw.OPENING-DMG")), "Regular estimate excludes opener");
+Check(true, openingVajra.Minimum > ordinaryVajra.Minimum && openingVajra.CriticalMinimum > ordinaryVajra.CriticalMinimum,
+    "Opening normal and critical ranges increase");
+openingBuild.Scenario.Steps =
+[
+    new(0, TimelineAction.Art, "missing", vajra.Slot),
+    new(0, TimelineAction.CockpitTime),
+    new(1, TimelineAction.Art, vajra.Art.Id, vajra.Slot),
+    new(30, TimelineAction.Art, vajra.Art.Id, vajra.Slot),
+];
+var openingHits = calculator.Run(openingBuild).Where(row => row.Damage is not null).ToArray();
+Check(10, openingHits.Length, "Both Vajra casts land five hits");
+Check(true, openingHits.Take(5).All(row => row.Damage!.Minimum == openingVajra.Minimum),
+    "Setup and failed casts leave the opener available for every hit of the first damaging Art");
+Check(true, openingHits.Skip(5).All(row => row.Damage!.Minimum == ordinaryVajra.Minimum), "Second cast is ordinary");
+openingBuild.Scenario.OpeningAttack = false;
+Check(false, BuildDocument.Import(openingBuild.Export()).Scenario.OpeningAttack, "Opening toggle survives save");
+Check(true, calculator.Run(openingBuild).Where(row => row.Damage is not null)
+    .All(row => row.Damage!.Minimum == ordinaryVajra.Minimum), "Disabling opener leaves all hits ordinary");
+openingBuild.Gear[vajra.Slot] = openingBuild.Gear[vajra.Slot] with { Augments = ["s:2701", "s:2701"] };
+var stackedOpening = calculator.EstimateOpening(openingBuild, vajra, []);
+Check(2, stackedOpening.Modifiers.Count(m => m.Name == "Draw.OPENING-DMG XX"), "Both opening augments stack");
+Check(true, stackedOpening.Minimum > openingVajra.Minimum, "Opening augments stack with the innate trait");
+Check(ordinaryVajra.Minimum, calculator.Estimate(openingBuild, vajra, []).Minimum, "Opening augments leave regular damage unchanged");
+
 skellOverdrive.Scenario.StartingFuel = 1;
 skellOverdrive.Scenario.Steps =
 [

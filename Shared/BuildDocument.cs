@@ -102,6 +102,8 @@ public sealed class CombatScenario
     public int EstimateOverdriveCount { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool EstimateSkellOverdrive { get; set; }
+    [System.Text.Json.Serialization.JsonInclude]
+    internal bool OpeningAttack { get; set; } = true;
     public decimal AuxEnergy { get; set; } = 80;
     public int? StartingFuel { get; set; }
     public int? WeatherId { get; set; }
